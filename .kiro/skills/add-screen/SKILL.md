@@ -5,8 +5,9 @@ description: Add or change a screen, dialog or UI text for watch, phone or table
 
 # Add or change a screen
 
-1. **Copy**: add keys to `packages/ui_kit/lib/l10n/app_id.arb` (Indonesian; placeholders declared with
-   `@key`), run `make l10n`.
+1. **Copy**: add keys to `packages/ui_kit/lib/l10n/app_id.arb` (Indonesian, template; placeholders declared with
+   `@key`) and the same keys to `app_en.arb` (English), run `make l10n`. Test the screen in English too
+   (`testApp(..., locale: const Locale('en'))`): English text is usually longer.
 2. **Build from `ui_kit`** (`AppButton`, `StatusBanner`, `MachineCard`, `InfoRow`, `InfoBox`, `ModalCard`,
    `showConfirmDialog`, ...). Colors only from `AppColors.of(context)`. New reusable pieces go into
    `packages/ui_kit/lib/src/widgets/` and the golden gallery.

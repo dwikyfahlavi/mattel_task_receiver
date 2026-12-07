@@ -12,8 +12,8 @@ part 'task_session_bloc.freezed.dart';
 part 'task_session_event.dart';
 part 'task_session_state.dart';
 
-/// The only listener of work-order events (doc 7.1), from the socket and
-/// from FCM (D-21). Owns the current work order, the In Progress guard and
+/// The only listener of work-order events (doc 7.1), from the socket (D-28).
+/// Owns the current work order, the In Progress guard and
 /// alert start/stop.
 ///
 /// * Every (re)connect sends `state:snapshot`; the bloc redraws from it
@@ -27,7 +27,6 @@ class TaskSessionBloc extends Bloc<TaskSessionEvent, TaskSessionState> {
     required TaskRepository repository,
     required TaskEventProcessor processor,
     required RealtimeService realtime,
-    required PushService push,
     required TaskNotifications notifications,
     required AlertService alerts,
     required AppClock clock,
@@ -37,7 +36,6 @@ class TaskSessionBloc extends Bloc<TaskSessionEvent, TaskSessionState> {
   }) : _repo = repository,
        _processor = processor,
        _realtime = realtime,
-       _push = push,
        _notifications = notifications,
        _alerts = alerts,
        _clock = clock,
@@ -49,7 +47,7 @@ class TaskSessionBloc extends Bloc<TaskSessionEvent, TaskSessionState> {
     on<_EventReceived>(_onEvent, transformer: sequential());
     on<TaskReconcileRequested>(_onReconcile, transformer: droppable());
     on<TaskNotificationTapped>(
-      (_, emit) => _restoreFromStore(emit),
+      _onNotificationTapped,
       transformer: sequential(),
     );
     on<TaskAcceptPressed>(_onAccept, transformer: droppable());
@@ -64,7 +62,6 @@ class TaskSessionBloc extends Bloc<TaskSessionEvent, TaskSessionState> {
   final TaskRepository _repo;
   final TaskEventProcessor _processor;
   final RealtimeService _realtime;
-  final PushService _push;
   final TaskNotifications _notifications;
   final AlertService _alerts;
   final AppClock _clock;
@@ -80,7 +77,6 @@ class TaskSessionBloc extends Bloc<TaskSessionEvent, TaskSessionState> {
   static const autoDeclineSlack = Duration(seconds: 12);
 
   StreamSubscription<RealtimeEvent>? _realtimeSub;
-  StreamSubscription<IncomingPush>? _pushSub;
   Timer? _expiryTimer;
   final _notices = StreamController<TaskNotice>.broadcast();
   final _availabilityLost = StreamController<ResolutionReason>.broadcast();
@@ -108,17 +104,21 @@ class TaskSessionBloc extends Bloc<TaskSessionEvent, TaskSessionState> {
   ) async {
     if (_started) return;
     _realtimeSub = _realtime.events.listen((ev) => add(_EventReceived(ev)));
-    _pushSub = _push.messages.listen(
-      (m) => add(_EventReceived(m.event, fromPush: true)),
-    );
-    final initial = await _push.initialMessage();
-    if (initial != null) add(_EventReceived(initial.event, fromPush: true));
     final tapped = await _notifications.launchTaskId();
     if (tapped != null) add(TaskNotificationTapped(tapped));
     await _restoreFromStore(emit);
-    // With the socket the snapshot arrives on connect; without it (FCM-only
-    // delivery, or not connected yet) ask over HTTP.
+    // With the socket the snapshot arrives on connect; until it is connected
+    // ask over HTTP.
     if (!_realtime.isConnected) await _reconcileWithServer(emit);
+  }
+
+  /// Tapping the alert notification: restore, then reload the server state.
+  Future<void> _onNotificationTapped(
+    TaskNotificationTapped e,
+    Emitter<TaskSessionState> emit,
+  ) async {
+    await _restoreFromStore(emit);
+    if (_started) await _reconcileWithServer(emit);
   }
 
   Future<void> _onStopped(
@@ -126,9 +126,7 @@ class TaskSessionBloc extends Bloc<TaskSessionEvent, TaskSessionState> {
     Emitter<TaskSessionState> emit,
   ) async {
     await _realtimeSub?.cancel();
-    await _pushSub?.cancel();
     _realtimeSub = null;
-    _pushSub = null;
     _expiryTimer?.cancel();
     await _stopAlerts();
     emit(const TaskSessionState.idle());
@@ -155,7 +153,6 @@ class TaskSessionBloc extends Bloc<TaskSessionEvent, TaskSessionState> {
   @override
   Future<void> close() async {
     await _realtimeSub?.cancel();
-    await _pushSub?.cancel();
     _expiryTimer?.cancel();
     await _stopAlerts();
     await _notices.close();
@@ -178,7 +175,6 @@ class TaskSessionBloc extends Bloc<TaskSessionEvent, TaskSessionState> {
         await _presentDecision(
           await _processor.assigned(task, serverNowUtc: now),
           emit,
-          fromPush: e.fromPush,
         );
       case final WorkOrderUpdated updated:
         await _applyDecision(
@@ -192,17 +188,15 @@ class TaskSessionBloc extends Bloc<TaskSessionEvent, TaskSessionState> {
 
   Future<void> _presentDecision(
     TaskEventDecision decision,
-    Emitter<TaskSessionState> emit, {
-    bool fromPush = false,
-  }) async {
+    Emitter<TaskSessionState> emit,
+  ) async {
     switch (decision) {
       case PresentAssignment(:final task):
         unawaited(_repo.acknowledge(task.taskId));
         if (state is TaskInProgress) return;
         emit(TaskSessionState.assigned(task: task));
-        // In the background the app shows the full-screen alert itself; a
-        // push in the background is handled by the background isolate.
-        if (!_isInForeground() && !fromPush) {
+        // In the background the app shows the full-screen alert itself.
+        if (!_isInForeground()) {
           await _notifications.showTaskAlert(
             task,
             remaining: task.expiresAt.difference(_clock.serverNowUtc()),

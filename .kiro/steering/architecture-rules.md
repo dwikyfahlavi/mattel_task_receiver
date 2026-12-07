@@ -1,4 +1,4 @@
-﻿# Architecture rules
+# Architecture rules
 
 These are invariants from the spec. Breaking one is a bug, even if tests pass.
 
@@ -7,12 +7,12 @@ These are invariants from the spec. Breaking one is a bug, even if tests pass.
 * Feature packages have `data/` (Retrofit API, DTOs, repository) and `presentation/<area>/{bloc,cubit,view,widgets}/`
   (layout and naming in `dart-conventions.md`). No domain layer.
 * Use a **Bloc** when the actions need `bloc_concurrency` (droppable/sequential/restartable) or events come from
-  several sources (push, timers, lifecycle). Otherwise use a **Cubit** (D-02).
+  several sources (socket, timers, lifecycle). Otherwise use a **Cubit** (D-02).
 * Repositories return `Result<T>` and never throw; wrap remote calls in `ErrorMapper.guard`. Blocs only see `Failure`s.
 * User actions that hit the network (Terima, Tolak, Batalkan, Check In, Check Out) are Bloc events with `droppable()`.
-* `TaskSessionBloc` is the **only** listener of work-order events (socket and FCM, D-21); `AvailabilityBloc`
+* `TaskSessionBloc` is the **only** listener of work-order events (socket, D-28); `AvailabilityBloc`
   follows `status:changed`/snapshots, `SessionCubit` follows `session:ended`. App-scoped: `SessionCubit`, `TaskSessionBloc`,
-  `AvailabilityBloc`, `ShiftEndCubit`, `AppGateCubit` (created in `app_shell`). Everything else is screen-scoped and closed with the screen.
+  `AvailabilityBloc`, `ShiftEndCubit`, `AppGateCubit`, `PatchGateCubit`, `LanguageCubit` (created in `app_shell`). Everything else is screen-scoped and closed with the screen.
 * Cancel timers, subscriptions and vibration in `close()`/`dispose()`.
 
 ## Server authority and time
@@ -36,20 +36,23 @@ These are invariants from the spec. Breaking one is a bug, even if tests pass.
 ## Session
 
 * Only `SessionCubit.end()` ends a session; trigger it through `SessionEventBus.requestEnd`.
-* The wipe (`AuthRepository.endSession` + `LocalSessionWiper`) must clear: FCM token, secure storage
+* The wipe (`AuthRepository.endSession` + `LocalSessionWiper`) must clear: secure storage
   (except the enrolled device id), Drift session tables, visible alerts.
 * Watch always logs out at shift end; mobile only with `auto_logout_mobile`. Never mid-job.
-* Restart for a Shorebird patch only at a safe point (after shift-end logout on the watch).
+* A downloaded Shorebird patch blocks the app (`PatchGateCubit` -> `/patch`) until the user restarts (D-29),
+  but never while a job is Assigned or In Progress; the force-update screen and the soft-update prompt wait for
+  the job too. The watch also restarts itself after the shift-end logout.
+* Language (D-30): every device (watch too) picks it once after the splash (`/language`), then on the sign-in
+  screen (watch welcome) or Profil > Bahasa. Nothing goes to the backend. The choice is a device setting
+  (`LanguageStore`, outside `session.*`), so a logout keeps it.
 
-## Delivery (D-21)
+## Delivery (D-28)
 
-* Socket: `RealtimeService` (manual reconnect, new signature per connection) + `ForegroundKeepAlive` while signed in.
-* The remote setting `task_delivery` (socket/fcm/both) picks the channels; never hard-code one.
+* No Firebase and no push. The socket (`RealtimeService`: manual reconnect, new signature per connection) is the
+  only channel and stays up behind `ForegroundKeepAlive` while signed in. It must not retry without a network
+  interface; keep it free of polling and wake locks (battery).
 * Watch requests are signed by `DeviceSigningInterceptor` (must stay the last request interceptor).
-
-## FCM background isolate
-
-* `firebaseBackgroundMessageHandler` has no GetIt. Keep it tiny; open Drift directly; never import feature packages.
+* Do not add Firebase, FCM or a `task_delivery` switch back without a new decision.
 
 ## DI
 

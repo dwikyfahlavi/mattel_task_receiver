@@ -31,16 +31,38 @@ ShellRoutes watchRoutes() => ShellRoutes(
   signedOutRoutes: [
     GoRoute(
       path: WatchPaths.welcome,
-      builder: (context, _) => WatchWelcomeScreen(
-        year: context.read<AppClock>().jakartaNow().year,
-        sessionEndMessage: sessionEndMessage(context),
-        // Not enrolled yet (or the key was lost): enroll first.
-        onLoginWithQr: () => unawaited(() async {
-          final enrolled = await context.read<AuthRepository>().isEnrolled();
-          if (context.mounted) {
-            context.go(enrolled ? WatchPaths.qr : WatchPaths.enroll);
-          }
-        }()),
+      builder: (context, _) => BlocBuilder<PatchGateCubit, PatchGateState>(
+        buildWhen: (a, b) =>
+            a.status.appVersion != b.status.appVersion ||
+            a.status.buildNumber != b.status.buildNumber ||
+            a.status.currentPatch != b.status.currentPatch,
+        builder: (context, patch) => WatchWelcomeScreen(
+          year: context.read<AppClock>().jakartaNow().year,
+          sessionEndMessage: sessionEndMessage(context),
+          // Change the language before signing in (D-30).
+          languageSwitch: BlocBuilder<LanguageCubit, LanguageState>(
+            buildWhen: (a, b) => a.language != b.language,
+            builder: (context, s) => LanguageSwitchButton(
+              current: s.language,
+              onChanged: context.read<LanguageCubit>().choose,
+            ),
+          ),
+          appVersion: patch.status.appVersion == null
+              ? null
+              : appVersionText(
+                  AppLocalizations.of(context),
+                  version: patch.status.appVersion,
+                  buildNumber: patch.status.buildNumber,
+                  patch: patch.status.currentPatch,
+                ),
+          // Not enrolled yet (or the key was lost): enroll first.
+          onLoginWithQr: () => unawaited(() async {
+            final enrolled = await context.read<AuthRepository>().isEnrolled();
+            if (context.mounted) {
+              context.go(enrolled ? WatchPaths.qr : WatchPaths.enroll);
+            }
+          }()),
+        ),
       ),
     ),
     GoRoute(

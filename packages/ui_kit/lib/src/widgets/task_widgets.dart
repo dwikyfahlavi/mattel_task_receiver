@@ -388,7 +388,11 @@ class _DialogButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppShape.buttonRadius),
         ),
       ),
-      child: Text(label, style: Theme.of(context).textTheme.labelLarge),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelLarge
+            ?.copyWith(color: foreground),
+      ),
     ),
   );
 }

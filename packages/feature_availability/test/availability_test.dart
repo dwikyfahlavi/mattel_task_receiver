@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:core/core.dart';
@@ -33,8 +33,6 @@ class _Probe implements ReadinessProbe {
   Future<bool> alertChannelEnabled() async => true;
   @override
   Future<bool> canUseFullScreenIntent() async => true;
-  @override
-  Future<bool> playServicesAvailable() async => true;
   @override
   bool isRealtimeConnected() => true;
   @override

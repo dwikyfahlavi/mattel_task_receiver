@@ -1,23 +1,27 @@
 ---
 name: push-and-alerts
-description: Change FCM message handling, task event ordering, the alert notification channel, vibration or the background handler. Use for anything touching push delivery or task alerts.
+description: Change socket event handling, task event ordering, the alert notification channel, vibration or the keep-alive service. Use for anything touching work-order delivery or task alerts.
 ---
+# Socket events and alerts
 
-# Push events and alerts
+There is no push and no Firebase (D-28). Work orders arrive only over the socket.
 
-## New push type or field
-1. Parse it in `PushEvent.parse` (`packages/core/lib/src/push/push_event.dart`). FCM values are strings;
-   parsing must never throw (malformed -> `UnknownPushEvent`).
-2. Decide it in `TaskEventProcessor` (dedupe by version, out-of-order rules) and add a decision type if needed.
-3. Handle the decision in both places: `TaskSessionBloc._onPush` (foreground) and
-   `handleBackgroundPush` (background isolate; no GetIt, no feature imports).
-4. Update `docs/api_contract.md` and the fake backend's `_send` calls.
-5. Tests in `packages/core/test/push/` for ordering/duplicates and in `feature_task` for the bloc.
+## New socket event or field
+1. Parse it in `RealtimeEvent.parse` (`packages/core/lib/src/realtime/realtime_event.dart`). Parsing must
+   never throw (malformed -> `UnknownRealtimeEvent`).
+2. Decide it in `TaskEventProcessor` (dedupe, out-of-order rules) and add a decision type if needed.
+3. Handle the decision in `TaskSessionBloc` (the only listener).
+4. Update `docs/api_contract.md` and the fake backend's `_event` calls.
+5. Tests in `packages/core/test/realtime` and `packages/core/test/tasks` for parsing, ordering and
+   duplicates, and in `feature_task` for the bloc.
+
+## Socket changes (battery)
+* No polling, no wake lock, no reconnect without a network interface; keep the jitter on the backoff.
+  `packages/core/test/realtime/realtime_battery_test.dart` covers the offline gate.
 
 ## Notification channel changes
 * Channel settings are immutable on Android. Bump `TaskNotifications.channelId` (`task_alert_v2`), add the
-  old id to `_obsoleteChannelIds`, update the manifest `default_notification_channel_id`, and ship a **new
-  APK** (not a Shorebird patch).
+  old id to `_obsoleteChannelIds`, and ship a **new APK** (not a Shorebird patch).
 
 ## Alert behavior rules
 * Vibration is primary; `AlertService` loops it in the foreground; the notification carries it in the background.

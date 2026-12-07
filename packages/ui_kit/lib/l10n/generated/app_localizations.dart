@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
+import 'app_localizations_en.dart';
 import 'app_localizations_id.dart';
 
 // ignore_for_file: type=lint
@@ -92,7 +93,10 @@ abstract class AppLocalizations {
       ];
 
   /// A list of this localizations delegate's supported locales.
-  static const List<Locale> supportedLocales = <Locale>[Locale('id')];
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('id'),
+    Locale('en'),
+  ];
 
   /// No description provided for @appName.
   ///
@@ -691,7 +695,7 @@ abstract class AppLocalizations {
   /// No description provided for @keepAliveBody.
   ///
   /// In id, this message translates to:
-  /// **'Siap menerima penugasan'**
+  /// **'Terhubung ke server penugasan'**
   String get keepAliveBody;
 
   /// No description provided for @sessionEndsAt.
@@ -783,12 +787,6 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Koneksi ke server penugasan'**
   String get readinessRealtime;
-
-  /// No description provided for @readinessPlayServices.
-  ///
-  /// In id, this message translates to:
-  /// **'Google Play Services'**
-  String get readinessPlayServices;
 
   /// No description provided for @readinessBattery.
   ///
@@ -1216,6 +1214,18 @@ abstract class AppLocalizations {
   /// **'Riwayat Kehadiran'**
   String get profileAttendance;
 
+  /// No description provided for @profileAppVersion.
+  ///
+  /// In id, this message translates to:
+  /// **'Versi aplikasi {version}'**
+  String profileAppVersion(String version);
+
+  /// No description provided for @versionWithPatch.
+  ///
+  /// In id, this message translates to:
+  /// **'{version} · Patch {patch}'**
+  String versionWithPatch(String version, int patch);
+
   /// No description provided for @myWatchesTitle.
   ///
   /// In id, this message translates to:
@@ -1365,6 +1375,96 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Izinkan pemasangan aplikasi dari sumber ini untuk melanjutkan.'**
   String get updateInstallPermission;
+
+  /// No description provided for @patchTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Pembaruan Siap Dipasang'**
+  String get patchTitle;
+
+  /// No description provided for @patchBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Pembaruan aplikasi sudah diunduh. Mulai ulang aplikasi untuk melanjutkan.'**
+  String get patchBody;
+
+  /// No description provided for @patchAppVersion.
+  ///
+  /// In id, this message translates to:
+  /// **'Versi aplikasi'**
+  String get patchAppVersion;
+
+  /// No description provided for @patchCurrent.
+  ///
+  /// In id, this message translates to:
+  /// **'Patch saat ini'**
+  String get patchCurrent;
+
+  /// No description provided for @patchNext.
+  ///
+  /// In id, this message translates to:
+  /// **'Patch baru'**
+  String get patchNext;
+
+  /// No description provided for @patchNone.
+  ///
+  /// In id, this message translates to:
+  /// **'Tanpa patch'**
+  String get patchNone;
+
+  /// No description provided for @patchUnknown.
+  ///
+  /// In id, this message translates to:
+  /// **'-'**
+  String get patchUnknown;
+
+  /// No description provided for @patchRestartButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Mulai Ulang Sekarang'**
+  String get patchRestartButton;
+
+  /// No description provided for @patchReopenApp.
+  ///
+  /// In id, this message translates to:
+  /// **'Tutup aplikasi lalu buka kembali untuk memasang pembaruan.'**
+  String get patchReopenApp;
+
+  /// No description provided for @patchRestartFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Aplikasi tidak dapat dimulai ulang. Tutup aplikasi lalu buka kembali.'**
+  String get patchRestartFailed;
+
+  /// No description provided for @languageTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih Bahasa'**
+  String get languageTitle;
+
+  /// No description provided for @languageSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Bahasa bisa diubah nanti di Profil atau di halaman masuk.'**
+  String get languageSubtitle;
+
+  /// No description provided for @languageSetting.
+  ///
+  /// In id, this message translates to:
+  /// **'Bahasa'**
+  String get languageSetting;
+
+  /// No description provided for @languageNameId.
+  ///
+  /// In id, this message translates to:
+  /// **'Bahasa Indonesia'**
+  String get languageNameId;
+
+  /// No description provided for @languageNameEn.
+  ///
+  /// In id, this message translates to:
+  /// **'English'**
+  String get languageNameEn;
 }
 
 class _AppLocalizationsDelegate
@@ -1378,7 +1478,7 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) =>
-      <String>['id'].contains(locale.languageCode);
+      <String>['en', 'id'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -1387,6 +1487,8 @@ class _AppLocalizationsDelegate
 AppLocalizations lookupAppLocalizations(Locale locale) {
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
+    case 'en':
+      return AppLocalizationsEn();
     case 'id':
       return AppLocalizationsId();
   }

@@ -49,7 +49,7 @@ covers the multi-package loops Melos would give us.
 ## 3. Architecture inside a feature
 
 ```
-Retrofit API / FCM / Drift
+Retrofit API / Socket.IO / Drift
         ▲
 Repository  ── returns Result<T>, maps every exception to a Failure
         ▲
@@ -94,24 +94,20 @@ Screen  ── built from ui_kit widgets
 | connectivity_plus | 7.3.2 | Online state | Combined with real request outcomes, because "Wi-Fi connected" does not mean "backend reachable". |
 | uuid, crypto | 4.6.0 / 3.0.8 | Idempotency keys, device id; SHA-256 for pins and APK checks | Small, standard. |
 
-### Push, alerts, device
+### Alerts, device
 
 | Library | Version | Used for | Why |
 | --- | --- | --- | --- |
-| firebase_messaging | 17.0.1 | Task delivery on all devices | The WD1 II has Google Play Services. FCM reuses the OS connection, so there is no foreground service and no battery drain from our own socket (spec 9.1). Still on the token API, see D-03. |
-| flutter_local_notifications | 23.0.0 | Full-screen-intent alert on channel `task_alert_v1` | High-priority FCM messages must show a visible notification. A full-screen intent is the only allowed way to open the popup over the lock screen. Requires AGP 9.1.1, compileSdk 37 and core library desugaring. |
+| flutter_local_notifications | 23.0.0 | Full-screen-intent alert on channel `task_alert_v1` | A full-screen intent is the only allowed way to open the popup over the lock screen. Requires AGP 9.1.1, compileSdk 37 and core library desugaring. |
 | vibration | 3.2.1 | Foreground alert loop | Vibration is the primary signal in a loud plant; faster pattern in the last 10 s. |
 | wakelock_plus | 1.8.2 | Screen on | Only while the QR or the popup is visible (battery). |
 | permission_handler | 13.0.2 | Notifications, camera, battery exemption | One API for the readiness checklist. |
-| google_api_availability | 5.1.0 | Play Services check | Without Play Services FCM does not work, so Check In is blocked. |
 | device_bridge (ours) | – | Full-screen-intent check, channel state, process restart, APK install | Not available in any plugin; about 150 lines of Kotlin. |
 
 ### Remote control and updates
 
 | Library | Version | Used for | Why |
 | --- | --- | --- | --- |
-| firebase_remote_config | 7.0.1 | Feature flags | Behind a `FeatureFlags` interface with compiled-in defaults (all off), so the app behaves correctly offline and the provider can be replaced. |
-| firebase_crashlytics | 6.0.1 | Crash and non-fatal reporting | One tool for all devices; `AppLogger` forwards warnings with errors. |
 | shorebird_code_push | 2.0.7 | Dart-only patches | Fixes reach MDM-managed devices without a new APK. The watch applies a patch only at a safe point (after the shift-end logout). |
 | package_info_plus, pub_semver | 10.2.2 / 2.2.1 | Version gate | Compare the installed version with `min_version` / `latest_version` from `GET app/config`. |
 
@@ -146,18 +142,17 @@ Screen  ── built from ui_kit widgets
 1. **The server owns time and state.** The countdown uses a monotonic `Stopwatch` started from
    `expires_at` minus the server offset (`CountdownCubit`). Changing the device clock does nothing.
    When the local countdown ends, the app asks the server before showing "Waktu Habis".
-2. **Events are deduplicated by version** in Drift (`TaskEventProcessor`). FCM can deliver duplicates
+2. **Events are deduplicated by version** in Drift (`TaskEventProcessor`). The socket can deliver duplicates
    and out-of-order messages; a `task.resolved` that arrives before its `task.assigned` is remembered.
-3. **One listener for task pushes**: `TaskSessionBloc`. It also starts and stops the alert on every
+3. **One listener for task events**: `TaskSessionBloc`. It also starts and stops the alert on every
    state change, so vibration cannot keep running after the popup closes.
 4. **Offline policy**: Check In, Terima, Tolak and pairing need network and are disabled offline.
    Check Out and Selesai are queued in Drift (`OutboxService`) with backoff and idempotency keys.
 5. **Session end is one code path**: `SessionCubit.end()` → server logout (best effort) →
-   `LocalSessionWiper` (FCM token, secure storage, Drift session tables, alerts). Triggers: Keluar,
+   `LocalSessionWiper` (secure storage, Drift session tables, alerts). Triggers: Keluar,
    `session.revoked`, refresh rejected, shift end.
-6. **The FCM background handler** runs in a separate isolate without DI. It only parses, dedupes in
-   Drift, shows or cancels the notification and sends the delivery receipt.
-7. **Startup is light**: everything is a lazy singleton; Remote Config and the Shorebird check run after
+6. **No Firebase** (D-28): the socket is the only delivery channel; it stays up behind a foreground service.
+7. **Startup is light**: everything is a lazy singleton; the Shorebird check run after
    the first frame.
 8. **The fake backend** (`core/lib/src/network/fake/fake_backend.dart`) implements the whole contract,
    so the dev flavor and the integration tests run without a server. It is refused outside dev.

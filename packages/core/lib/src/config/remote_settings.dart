@@ -1,23 +1,15 @@
-import 'dart:async';
 import 'dart:convert';
-
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_remote_config/firebase_remote_config.dart';
 
 import '../logging/app_logger.dart';
 import 'app_config.dart';
 
-/// Keys shared by Firebase Remote Config and the Firestore backup document.
-/// Both must use exactly these names (see docs/MAINTENANCE.md "Remote config").
+/// Keys of the remote settings (see docs/MAINTENANCE.md "Remote config").
 abstract final class RemoteKeys {
   /// JSON, Asia/Jakarta times: `{"S1":{"start":"07:00","end":"15:00"},…}`.
   static const shiftSchedule = 'shift_schedule';
 
   /// Minutes a job In Progress may delay the shift-end logout (doc 4.3).
   static const shiftEndGraceMinutes = 'shift_end_grace_minutes';
-
-  /// `socket`, `fcm` or `both` (see `TaskDelivery`).
-  static const taskDelivery = 'task_delivery';
 
   static String minVersion(AppKind app) => '${app.apiName}_min_version';
   static String latestVersion(AppKind app) => '${app.apiName}_latest_version';
@@ -61,11 +53,9 @@ abstract class RemoteSettingsSource {
   Object? valueOf(String key);
 }
 
-/// Remote Config, then the Firestore backup, then the defaults.
-///
-/// Remote Config is preferred; a key it does not serve (template not
-/// published, project without it, fetch never succeeded) falls through to
-/// the Firestore document `app_config/<environment>`.
+/// Sources in priority order, then the compiled-in defaults. With no source
+/// the compiled-in defaults are the whole configuration (the app ships with no
+/// Firebase; a backend-served config can be added later as a source).
 class LayeredRemoteSettings implements RemoteSettings {
   LayeredRemoteSettings({
     required List<RemoteSettingsSource> sources,
@@ -157,114 +147,7 @@ class LayeredRemoteSettings implements RemoteSettings {
   }
 }
 
-/// Firebase Remote Config. Only values the server actually sent count
-/// (`ValueSource.valueRemote`); defaults live in [LayeredRemoteSettings].
-class RemoteConfigSource implements RemoteSettingsSource {
-  RemoteConfigSource(this._rc, {required this.minimumFetchInterval});
-
-  final FirebaseRemoteConfig _rc;
-
-  /// 12 h in prod, zero in dev (doc 14).
-  final Duration minimumFetchInterval;
-
-  StreamSubscription<RemoteConfigUpdate>? _updates;
-
-  @override
-  String get name => 'Remote Config';
-
-  @override
-  Future<void> initialize() async {
-    await _rc.setConfigSettings(
-      RemoteConfigSettings(
-        fetchTimeout: const Duration(seconds: 10),
-        minimumFetchInterval: minimumFetchInterval,
-      ),
-    );
-    // Real-time updates are fetched by the SDK; they are applied at the
-    // next safe point through [activate].
-    _updates = _rc.onConfigUpdated.listen(
-      (_) {},
-      onError: (Object e) =>
-          AppLogger.warn('Remote Config stream error', error: e),
-    );
-  }
-
-  @override
-  Future<bool> fetch() async {
-    await _rc.fetch();
-    return _rc.lastFetchStatus == RemoteConfigFetchStatus.success;
-  }
-
-  @override
-  Future<void> activate() => _rc.activate();
-
-  @override
-  Object? valueOf(String key) {
-    try {
-      final v = _rc.getValue(key);
-      return v.source == ValueSource.valueRemote ? v.asString() : null;
-    } on Object {
-      return null;
-    }
-  }
-
-  Future<void> dispose() async => _updates?.cancel();
-}
-
-/// Backup source: Firestore document `app_config/<environment>` whose fields
-/// use the same names as Remote Config. Works on the free Spark plan and
-/// offline from the Firestore cache.
-class FirestoreSettingsSource implements RemoteSettingsSource {
-  FirestoreSettingsSource(this._firestore, {required this.environment});
-
-  final FirebaseFirestore _firestore;
-  final AppEnvironment environment;
-
-  static const collection = 'app_config';
-
-  Map<String, Object?> _active = const {};
-  Map<String, Object?>? _pending;
-
-  DocumentReference<Map<String, dynamic>> get _doc =>
-      _firestore.collection(collection).doc(environment.name);
-
-  @override
-  String get name => 'Firestore config';
-
-  @override
-  Future<void> initialize() async {
-    // Last known values from the offline cache, so a cold start without
-    // network still uses them.
-    try {
-      final cached = await _doc.get(const GetOptions(source: Source.cache));
-      _active = cached.data() ?? const {};
-    } on FirebaseException {
-      // Nothing cached yet.
-    }
-  }
-
-  @override
-  Future<bool> fetch() async {
-    final snap = await _doc
-        .get(const GetOptions(source: Source.server))
-        .timeout(const Duration(seconds: 10));
-    _pending = snap.data() ?? const {};
-    return true;
-  }
-
-  @override
-  Future<void> activate() async {
-    final next = _pending;
-    if (next == null) return;
-    _active = next;
-    _pending = null;
-  }
-
-  @override
-  Object? valueOf(String key) => _active[key];
-}
-
-/// A fixed map (tests, Firebase not configured).
+/// A fixed map (tests, or a future backend-served config).
 class StaticSettingsSource implements RemoteSettingsSource {
   StaticSettingsSource(this.values, {this.name = 'static'});
 

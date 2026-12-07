@@ -10,8 +10,8 @@ part 'session_cubit.freezed.dart';
 part 'session_state.dart';
 
 /// App-scoped session owner. The only place that ends a session, so the
-/// wipe runs exactly once no matter how many triggers fire (401, socket or
-/// push `session:ended`, shift end, manual Keluar).
+/// wipe runs exactly once no matter how many triggers fire (401, socket
+/// `session:ended`, shift end, manual Keluar).
 class SessionCubit extends Cubit<SessionState> {
   SessionCubit({
     required AuthRepository repository,
@@ -20,20 +20,16 @@ class SessionCubit extends Cubit<SessionState> {
     required AppConfig config,
     required FeatureFlags flags,
     required TaskEventStore taskStore,
-    required KeyValueStore keyValues,
     RealtimeService? realtime,
-    PushService? push,
   }) : _repo = repository,
        _clock = clock,
        _config = config,
        _flags = flags,
        _taskStore = taskStore,
-       _kv = keyValues,
        super(const SessionState.unknown()) {
     _subs = [
       events.endRequests.listen((r) => unawaited(end(r))),
       if (realtime != null) realtime.events.listen(_onServerEvent),
-      if (push != null) push.messages.listen((m) => _onServerEvent(m.event)),
     ];
   }
 
@@ -42,7 +38,6 @@ class SessionCubit extends Cubit<SessionState> {
   final AppConfig _config;
   final FeatureFlags _flags;
   final TaskEventStore _taskStore;
-  final KeyValueStore _kv;
   late final List<StreamSubscription<Object?>> _subs;
   Future<void>? _ending;
   Future<void>? _verifying;
@@ -78,12 +73,6 @@ class SessionCubit extends Cubit<SessionState> {
     final info = await _repo.restore();
     if (info == null) {
       emit(const SessionState.unauthenticated());
-      return;
-    }
-    final endedInBackground = await _kv.read(sessionEndedKey);
-    if (endedInBackground != null) {
-      await _kv.remove(sessionEndedKey);
-      await _wipe(reasonFromServer(endedInBackground), callServer: false);
       return;
     }
     if (_logsOutAtShiftEnd) {

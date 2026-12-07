@@ -49,17 +49,6 @@
             </intent-filter>
         </activity>
 
-        <!-- FCM: high-priority data messages land on the task channel. -->
-        <meta-data
-            android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="task_alert_v1" />
-        <meta-data
-            android:name="com.google.firebase.messaging.default_notification_icon"
-            android:resource="@drawable/ic_stat_task" />
-        <meta-data
-            android:name="com.google.firebase.messaging.default_notification_color"
-            android:resource="@color/notification_accent" />
-
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

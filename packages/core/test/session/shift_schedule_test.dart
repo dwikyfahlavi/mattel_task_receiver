@@ -47,7 +47,7 @@ void main() {
       expect(ShiftSchedule.fromSettings(settings), ShiftSchedule.defaults);
     });
 
-    test('the schedule can come from Remote Config / Firestore', () {
+    test('the schedule can come from the remote settings', () {
       final settings = staticSettings({
         'shift_schedule': {
           'S1': {'start': '06:00', 'end': '14:00'},

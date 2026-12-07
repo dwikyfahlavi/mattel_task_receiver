@@ -35,6 +35,10 @@ class PlatformConnectivityService implements ConnectivityService {
   @override
   bool get isOnline => _hasInterface && _reachable;
 
+  /// A network interface is up. Unlike [isOnline] it ignores failed HTTP calls,
+  /// so the socket keeps its own retries when the backend alone was slow.
+  bool get hasNetworkInterface => _hasInterface;
+
   @override
   Stream<bool> get onlineChanges => _changes.stream;
 
@@ -46,10 +50,13 @@ class PlatformConnectivityService implements ConnectivityService {
   }
 
   void _apply(List<ConnectivityResult> results) {
+    final hadInterface = _hasInterface;
     _hasInterface = results.any((r) => r != ConnectivityResult.none);
     // A new interface deserves a fresh chance before we call it unreachable.
     if (_hasInterface) _reachable = true;
-    _emit();
+    // The interface came back: always tell listeners (the socket waits for
+    // this to reconnect), even when [isOnline] did not change.
+    _emit(force: _hasInterface && !hadInterface);
   }
 
   @override
@@ -64,9 +71,9 @@ class PlatformConnectivityService implements ConnectivityService {
     _emit();
   }
 
-  void _emit() {
+  void _emit({bool force = false}) {
     final now = isOnline;
-    if (now == _last) return;
+    if (now == _last && !force) return;
     _last = now;
     if (!_changes.isClosed) _changes.add(now);
   }

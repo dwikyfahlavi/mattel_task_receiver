@@ -15,10 +15,10 @@ import 'package:core/src/db/key_value_store.dart' as _i616;
 import 'package:core/src/device/device_identity.dart' as _i334;
 import 'package:core/src/di/core_module.dart' as _i748;
 import 'package:core/src/flags/feature_flags.dart' as _i715;
+import 'package:core/src/language/app_language.dart' as _i454;
 import 'package:core/src/network/error_mapper.dart' as _i217;
 import 'package:core/src/offline/outbox_service.dart' as _i561;
 import 'package:core/src/permissions/readiness.dart' as _i446;
-import 'package:core/src/push/push_service.dart' as _i906;
 import 'package:core/src/realtime/keep_alive.dart' as _i867;
 import 'package:core/src/realtime/realtime_service.dart' as _i384;
 import 'package:core/src/session/local_session_wiper.dart' as _i435;
@@ -51,12 +51,15 @@ class CorePackageModule extends _i526.MicroPackageModule {
     gh.lazySingleton<_i423.TaskNotifications>(() => coreModule.notifications);
     gh.lazySingleton<_i168.AlertService>(() => coreModule.alerts);
     gh.lazySingleton<_i310.ApkUpdater>(() => coreModule.apkUpdater);
+    gh.lazySingleton<_i173.RemoteSettings>(() => coreModule.remoteSettings());
     gh.lazySingleton<_i748.FakeBackendHolder>(
         () => coreModule.fakeBackend(gh<_i920.AppConfig>()));
     gh.lazySingleton<_i334.DeviceKeyStore>(
         () => coreModule.deviceKeys(gh<_i920.AppConfig>()));
     gh.lazySingleton<_i310.PatchUpdater>(
         () => coreModule.patchUpdater(gh<_i920.AppConfig>()));
+    gh.lazySingleton<_i715.FeatureFlags>(
+        () => coreModule.featureFlags(gh<_i173.RemoteSettings>()));
     gh.lazySingleton<_i446.ReadinessActions>(
         () => coreModule.readinessActions(gh<_i423.TaskNotifications>()));
     gh.lazySingleton<_i291.TokenStore>(
@@ -67,35 +70,39 @@ class CorePackageModule extends _i526.MicroPackageModule {
         () => coreModule.taskEventStore(gh<_i110.AppDatabase>()));
     gh.lazySingleton<_i188.AppClock>(
         () => coreModule.clock(gh<_i188.SystemAppClock>()));
+    gh.lazySingleton<_i635.VersionGate>(() => coreModule.versionGate(
+          gh<_i173.RemoteSettings>(),
+          gh<_i920.AppConfig>(),
+          gh<_i616.KeyValueStore>(),
+          gh<_i188.AppClock>(),
+        ));
     gh.lazySingleton<_i334.DeviceIdentity>(() => coreModule.deviceIdentity(
           gh<_i229.SecureStore>(),
           gh<_i334.DeviceKeyStore>(),
-        ));
-    gh.lazySingleton<_i173.RemoteSettings>(() => coreModule.remoteSettings(
-          gh<_i748.FirebaseStatus>(),
-          gh<_i920.AppConfig>(),
         ));
     gh.lazySingleton<_i517.ThisDevice>(() => coreModule.thisDevice(
           gh<_i920.AppConfig>(),
           gh<_i334.DeviceIdentity>(),
         ));
-    gh.lazySingleton<_i906.PushService>(() => coreModule.push(
-          gh<_i748.FakeBackendHolder>(),
-          gh<_i748.FirebaseStatus>(),
-        ));
     gh.lazySingleton<_i217.ErrorMapper>(
         () => coreModule.errorMapper(gh<_i188.AppClock>()));
+    gh.lazySingleton<_i435.LocalSessionWiper>(() => coreModule.wiper(
+          gh<_i291.TokenStore>(),
+          gh<_i229.SecureStore>(),
+          gh<_i110.AppDatabase>(),
+          gh<_i423.TaskNotifications>(),
+        ));
     gh.lazySingleton<_i561.OutboxService>(() => coreModule.outbox(
           gh<_i110.AppDatabase>(),
           gh<_i188.AppClock>(),
           gh<_i213.ConnectivityService>(),
         ));
-    gh.lazySingleton<_i715.FeatureFlags>(
-        () => coreModule.featureFlags(gh<_i173.RemoteSettings>()));
     gh.lazySingleton<_i334.RequestSigner>(() => coreModule.requestSigner(
           gh<_i334.DeviceIdentity>(),
           gh<_i188.AppClock>(),
         ));
+    gh.lazySingleton<_i454.LanguageStore>(
+        () => coreModule.languageStore(gh<_i616.KeyValueStore>()));
     gh.lazySingleton<_i361.Dio>(() => coreModule.dio(
           gh<_i920.AppConfig>(),
           gh<_i188.AppClock>(),
@@ -110,31 +117,18 @@ class CorePackageModule extends _i526.MicroPackageModule {
               gh<_i353.TaskEventStore>(),
               gh<_i517.ThisDevice>(),
             ));
-    gh.lazySingleton<_i635.VersionGate>(() => coreModule.versionGate(
-          gh<_i173.RemoteSettings>(),
-          gh<_i920.AppConfig>(),
-          gh<_i616.KeyValueStore>(),
-          gh<_i188.AppClock>(),
-        ));
-    gh.lazySingleton<_i435.LocalSessionWiper>(() => coreModule.wiper(
-          gh<_i291.TokenStore>(),
-          gh<_i229.SecureStore>(),
-          gh<_i110.AppDatabase>(),
-          gh<_i906.PushService>(),
-          gh<_i423.TaskNotifications>(),
-        ));
     gh.lazySingleton<_i384.RealtimeService>(() => coreModule.realtime(
           gh<_i920.AppConfig>(),
           gh<_i291.TokenStore>(),
           gh<_i334.RequestSigner>(),
           gh<_i748.FakeBackendHolder>(),
+          gh<_i213.ConnectivityService>(),
         ));
     gh.lazySingleton<_i446.ReadinessService>(() => coreModule.readiness(
           gh<_i213.ConnectivityService>(),
           gh<_i188.AppClock>(),
           gh<_i920.AppConfig>(),
           gh<_i384.RealtimeService>(),
-          gh<_i173.RemoteSettings>(),
         ));
   }
 }

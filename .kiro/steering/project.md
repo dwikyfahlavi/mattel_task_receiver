@@ -1,4 +1,4 @@
-﻿# Project: Mattel Task Receiver
+# Project: Mattel Task Receiver
 
 Flutter monorepo (Dart pub workspace) delivering task assignments to technicians on a Newland WD1 II
 watch, Android phones and Android/iOS tablets. The specification is
@@ -31,6 +31,6 @@ Developer docs: `docs/TECH_STACK.md` (why each library), `docs/MAINTENANCE.md` (
 1. Code generated and committed (`*.g.dart`, `*.freezed.dart`, `*.config.dart`, `*.module.dart`, l10n).
 2. `make verify` green; new behavior has unit/bloc tests; new or changed screens have widget tests at
    every size in `TestScreens.all` (watch 427x320 and 320x240, phone, tablet portrait/landscape).
-3. Copy only in `packages/ui_kit/lib/l10n/app_id.arb` (Indonesian).
+3. Copy only in `packages/ui_kit/lib/l10n/app_id.arb` (Indonesian) and `app_en.arb` (English), with the same keys.
 4. API changes reflected in `docs/api_contract.md` and the fake backend.
 5. Deviations from the spec recorded in `docs/DECISIONS.md`.

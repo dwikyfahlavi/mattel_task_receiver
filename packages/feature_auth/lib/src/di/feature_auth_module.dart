@@ -20,7 +20,6 @@ abstract class FeatureAuthModule {
     ErrorMapper errors,
     TokenStore tokens,
     SecureStore secure,
-    PushService push,
     LocalSessionWiper wiper,
     AppConfig config,
     AppClock clock,
@@ -32,7 +31,6 @@ abstract class FeatureAuthModule {
     errors: errors,
     tokens: tokens,
     secure: secure,
-    push: push,
     wiper: wiper,
     config: config,
     clock: clock,
@@ -50,9 +48,7 @@ abstract class FeatureAuthModule {
     AppConfig config,
     FeatureFlags flags,
     TaskEventStore taskStore,
-    KeyValueStore keyValues,
     RealtimeService realtime,
-    PushService push,
   ) => SessionCubit(
     repository: repository,
     events: events,
@@ -60,8 +56,6 @@ abstract class FeatureAuthModule {
     config: config,
     flags: flags,
     taskStore: taskStore,
-    keyValues: keyValues,
     realtime: realtime,
-    push: push,
   );
 }

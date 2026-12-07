@@ -91,9 +91,8 @@ abstract final class VersionCompare {
   }
 }
 
-/// Reads the version policy from [RemoteSettings] (Remote Config, then the
-/// Firestore backup, doc 13.1) and applies the offline rule: when nothing
-/// could be fetched, the last applied values (cached by both SDKs) decide,
+/// Reads the version policy from [RemoteSettings] (doc 13.1) and applies the offline rule: when nothing
+/// could be fetched, the last applied values (cached locally) decide,
 /// so a device whose last known state was non-compliant stays blocked.
 class VersionGate {
   VersionGate({

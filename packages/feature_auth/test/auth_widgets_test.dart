@@ -72,6 +72,7 @@ void main() {
     Size size = TestScreens.phone,
     FormFactor ff = FormFactor.phone,
     FeatureFlags? flags,
+    Locale locale = const Locale('id'),
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -86,18 +87,20 @@ void main() {
           RepositoryProvider<RealtimeService>.value(value: _Realtime()),
           RepositoryProvider<ConnectivityService>.value(value: _Online()),
         ],
-        child: testApp(child, formFactor: ff),
+        child: testApp(child, formFactor: ff, locale: locale),
       ),
     );
     await tester.pump();
   }
 
-  LoginScreen login({VoidCallback? onVendor}) => LoginScreen(
-    repository: repo,
-    onSignedIn: (_) {},
-    year: 2026,
-    onVendorLogin: onVendor,
-  );
+  LoginScreen login({VoidCallback? onVendor, Widget? languageSwitch}) =>
+      LoginScreen(
+        languageSwitch: languageSwitch,
+        repository: repo,
+        onSignedIn: (_) {},
+        year: 2026,
+        onVendorLogin: onVendor,
+      );
 
   void stubLogin(Failure failure) => when(
     () => repo.login(
@@ -186,6 +189,41 @@ void main() {
       );
     });
 
+    for (final entry in TestScreens.all.entries) {
+      final (size, ff) = entry.value;
+      testWidgets('language switch fits the header on ${entry.key} (D-30)', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          login(
+            languageSwitch: LanguageSwitchButton(
+              current: AppLanguage.id,
+              onChanged: (_) {},
+            ),
+          ),
+          size: size,
+          ff: ff,
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byType(LanguageSwitchButton), findsOneWidget);
+      });
+    }
+
+    testWidgets('without a language switch the header is the logo only', (
+      tester,
+    ) async {
+      await pump(tester, login());
+      expect(find.byType(LanguageSwitchButton), findsNothing);
+    });
+
+    testWidgets('sign-in renders in English', (tester) async {
+      await pump(tester, login(), locale: const Locale('en'));
+      expect(find.text('Welcome Back'), findsOneWidget);
+      expect(find.text('Sign In'), findsOneWidget);
+      expect(find.text('Stay signed in on this device'), findsOneWidget);
+    });
+
     testWidgets('vendor button hidden by default (flag off, doc 20 case 8)', (
       tester,
     ) async {
@@ -212,6 +250,21 @@ void main() {
       );
       expect(find.text('Masuk sebagai Vendor Technician'), findsNothing);
     });
+    testWidgets('shows formatted app version when provided', (tester) async {
+      // Arrange & Act
+      await pump(
+        tester,
+        LoginScreen(
+          repository: repo,
+          onSignedIn: (_) {},
+          year: 2026,
+          appVersion: '1.0.0 (1) · Patch 2',
+        ),
+      );
+
+      // Assert
+      expect(find.text('Versi aplikasi 1.0.0 (1) · Patch 2'), findsOneWidget);
+    });
   });
 
   group('Watch login (A.3)', () {
@@ -219,6 +272,27 @@ void main() {
       '427x320': TestScreens.watchHdpi,
       '320x240': TestScreens.watchXhdpi,
     }.entries) {
+      testWidgets('welcome with the language switch fits on ${entry.key}', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          WatchWelcomeScreen(
+            onLoginWithQr: () {},
+            year: 2026,
+            languageSwitch: LanguageSwitchButton(
+              current: AppLanguage.id,
+              onChanged: (_) {},
+            ),
+          ),
+          size: entry.value,
+          ff: FormFactor.watch,
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byType(LanguageSwitchButton), findsOneWidget);
+        expect(find.text('Masuk dengan QR Code'), findsOneWidget);
+      });
+
       testWidgets('welcome lays out on ${entry.key}', (tester) async {
         await pump(
           tester,
@@ -300,6 +374,61 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(enrolled?.id, 'd1');
+    });
+  });
+
+  group('ProfileScreen', () {
+    testWidgets('shows formatted app version when provided', (tester) async {
+      // Arrange
+      const user = UserProfile(kpk: 123, name: 'Budi Andika', shift: 'S1');
+      when(repo.profile).thenAnswer(
+        (_) async => const Result.ok(
+          ProfileDto(kpk: 123, name: 'Budi Andika', shift: 'S1'),
+        ),
+      );
+      when(repo.pairedWatches).thenAnswer((_) async => const Result.ok([]));
+
+      // Act
+      await pump(
+        tester,
+        ProfileScreen(
+          repository: repo,
+          user: user,
+          onBack: () {},
+          showWatches: true,
+          onLogout: () {},
+          appVersion: '1.0.0 (1) · Patch 2',
+        ),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Versi aplikasi 1.0.0 (1) · Patch 2'),
+        100,
+      );
+
+      // Assert
+      expect(find.text('Versi aplikasi 1.0.0 (1) · Patch 2'), findsOneWidget);
+    });
+
+    testWidgets('hides app version when appVersion is null', (tester) async {
+      // Arrange
+      const user = UserProfile(kpk: 123, name: 'Budi Andika');
+      when(repo.profile).thenAnswer(
+        (_) async => const Result.ok(ProfileDto(kpk: 123, name: 'Budi Andika')),
+      );
+
+      // Act
+      await pump(
+        tester,
+        ProfileScreen(
+          repository: repo,
+          user: user,
+          onBack: () {},
+          showWatches: false,
+        ),
+      );
+
+      // Assert
+      expect(find.textContaining('Versi aplikasi'), findsNothing);
     });
   });
 }

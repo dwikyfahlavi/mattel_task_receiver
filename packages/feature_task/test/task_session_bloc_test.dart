@@ -18,7 +18,6 @@ void main() {
   late TaskEventStore store;
   late _MockRepo repo;
   late _MockNotifications notifications;
-  late FakePush push;
   late FakeRealtime realtime;
   late FakeAppClock clock;
   late FakeConnectivity connectivity;
@@ -37,7 +36,6 @@ void main() {
     db = memoryDatabase();
     store = TaskEventStore(db);
     repo = _MockRepo();
-    push = FakePush();
     realtime = FakeRealtime();
     clock = FakeAppClock(now.add(const Duration(seconds: 1)));
     connectivity = FakeConnectivity();
@@ -64,7 +62,6 @@ void main() {
         self: const ThisDevice(kind: SessionKind.personal),
       ),
       realtime: realtime,
-      push: push,
       notifications: notifications,
       alerts: alerts,
       clock: clock,
@@ -104,9 +101,9 @@ void main() {
     },
   );
 
-  test('the same work order from socket and push is shown once', () async {
+  test('the same work order delivered twice is shown once', () async {
     await startWithAssignment();
-    push.send('work-order:assigned', {'work_order': workOrderJson(task)});
+    realtime.send('work-order:assigned', {'work_order': workOrderJson(task)});
     await settle();
     expect(alerts.starts, 1);
     verify(() => repo.acknowledge(task.taskId)).called(1);

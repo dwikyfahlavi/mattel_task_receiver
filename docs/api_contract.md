@@ -54,12 +54,10 @@ method `SOCKET`, path `/technician`, single use. Received: `state:snapshot`, `st
 `work-order:updated` (`ACCEPTED|DECLINED|AUTO_DECLINED|CANCELLED|COMPLETED`, `by`), `session:ended`; phone only
 `watch:paired`, `watch:unpaired`; unpaired watch only `pairing:approved`. Sent: `work-order:ack { work_order_id }`.
 
-## Push (proposed to the backend, D-21)
+## Push
 
-Not sent by the backend yet; the app handles it when `task_delivery` is `fcm` or `both`.
-FCM data-only, high priority, TTL ~60 s: `{ "event": "<socket event name>", "payload": "<socket payload as JSON text>" }`
-(`work-order:assigned`, `work-order:updated`, `status:changed`, `session:ended`). Never tokens, never a snapshot.
-Token registration (proposed): `POST devices/fcm-token { fcm_token, device_id? }`, `DELETE devices/fcm-token`.
+The apps do not use push and carry no Firebase (D-28). Work orders arrive over the socket only. The
+backend's push endpoints (`PUT technicians/me/push-token`, `PUT shared-devices/me/push-token`) are not called.
 
 ## QR codes
 

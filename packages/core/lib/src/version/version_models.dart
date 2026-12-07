@@ -24,8 +24,7 @@ class ApkInfo {
   final String? releaseNotes;
 }
 
-/// Version policy of one app (doc 13.1), read from Remote Config with the
-/// Firestore backup (`<app>_min_version`, `<app>_latest_version`, …).
+/// Version policy of one app (doc 13.1), read from the remote settings (`<app>_min_version`, `<app>_latest_version`, …).
 @immutable
 class RemoteAppConfig {
   const RemoteAppConfig({

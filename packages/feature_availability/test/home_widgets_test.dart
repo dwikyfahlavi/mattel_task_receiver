@@ -1,4 +1,4 @@
-﻿import 'package:bloc_test/bloc_test.dart';
+import 'package:bloc_test/bloc_test.dart';
 import 'package:core/core.dart';
 import 'package:feature_auth/feature_auth.dart';
 import 'package:feature_availability/feature_availability.dart';
@@ -164,6 +164,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Sesi berakhir pukul 09:26'), findsOneWidget);
+      // Idle and checked in: the availability banner is shown.
+      expect(find.text('Siap menerima penugasan'), findsOneWidget);
     });
 
     testWidgets('in-progress home disables Check Out on ${entry.key}', (
@@ -181,6 +183,8 @@ void main() {
       // No Selesai: the job ends when the repair is recorded (D-22).
       expect(find.text('Selesai'), findsNothing);
       expect(find.text('Batalkan Penugasan'), findsOneWidget);
+      // A second job is not coming: the "ready" banner is hidden.
+      expect(find.text('Siap menerima penugasan'), findsNothing);
       expect(find.text('Masih ada penugasan yang berjalan'), findsOneWidget);
       expect(
         find.text('Selesaikan penugasan untuk mengakhiri sesi'),

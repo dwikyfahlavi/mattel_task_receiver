@@ -6,6 +6,24 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../logging/app_logger.dart';
 import 'task_models.dart';
 
+/// Text of the task alert notification. `core` has no access to the
+/// localized copy, so the app sets [TaskNotifications.copy] when the
+/// language changes (D-30).
+class TaskAlertCopy {
+  const TaskAlertCopy({required this.title, required this.respondWithin});
+
+  /// `Penugasan Baru` (the machine code is appended).
+  final String title;
+
+  /// `Respon dalam 1 menit`.
+  final String respondWithin;
+
+  static const indonesian = TaskAlertCopy(
+    title: 'Penugasan Baru',
+    respondWithin: 'Respon dalam 1 menit',
+  );
+}
+
 /// Full-screen-intent task alert (doc 9.2 / 10.1). Shown by the app itself
 /// when a work order arrives over the socket while it is in the background.
 ///
@@ -41,6 +59,9 @@ class TaskNotifications {
   static const _insistentFlag = 4; // Notification.FLAG_INSISTENT
 
   bool _initialized = false;
+
+  /// Text of the next alert, in the app language.
+  TaskAlertCopy copy = TaskAlertCopy.indonesian;
 
   Future<void> initialize({
     DidReceiveNotificationResponseCallback? onTap,
@@ -120,11 +141,11 @@ class TaskNotifications {
     try {
       await _plugin.show(
         id: alertNotificationId,
-        title: 'Penugasan Baru - ${task.machineCode}',
+        title: '${copy.title} - ${task.machineCode}',
         body: [
           if (task.location.isNotEmpty) task.location,
           if (task.issue.isNotEmpty) task.issue,
-          'Respon dalam 1 menit.',
+          '${copy.respondWithin}.',
         ].join(' - '),
         payload: '$payloadPrefix${task.taskId}',
         notificationDetails: NotificationDetails(

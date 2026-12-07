@@ -9,7 +9,7 @@ enum AppEnvironment {
   prod;
 
   /// Resolves the environment from the Android flavor. Works in any isolate,
-  /// including the FCM background isolate that has no access to `main_<env>.dart`.
+  /// even one that has no access to `main_<env>.dart`.
   static AppEnvironment fromFlavor(String? flavor) => switch (flavor) {
     'prod' => AppEnvironment.prod,
     'staging' => AppEnvironment.staging,
@@ -27,7 +27,7 @@ enum AppKind {
 
   const AppKind(this.apiName);
 
-  /// Prefix of the per-app Remote Config / Firestore keys (`watch_min_version`).
+  /// Prefix of the per-app remote setting keys (`watch_min_version`).
   final String apiName;
 }
 
@@ -37,7 +37,7 @@ enum AppKind {
 /// | define            | meaning                                                         |
 /// | ----------------- | --------------------------------------------------------------- |
 /// | API_BASE_URL      | Backend base URL. Required for staging and prod; dev defaults to the dev backend. |
-/// | CERT_PINS         | Comma-separated base64 SHA-256 SPKI pins. At least 2 in prod.   |
+/// | CERT_PINS         | Optional comma-separated base64 SHA-256 SPKI pins. Empty uses the OS trust store; when set in a prod release, at least 2. |
 /// | USE_FAKE_BACKEND  | `true` runs the in-memory fake backend (dev only).              |
 /// | WATCH_ACCEPT_KEYCODES | Android key codes of the WD1 II side button (watch only).   |
 @immutable
@@ -54,7 +54,11 @@ class AppConfig {
   /// Builds the config from `--dart-define` values and validates it.
   ///
   /// Throws [StateError] for unsafe combinations (fake backend outside dev,
-  /// missing base URL outside dev, fewer than two pins in a prod release).
+  /// missing base URL outside dev, exactly one pin in a prod release).
+  ///
+  /// Pinning is opt-in: without `CERT_PINS` TLS is verified against the
+  /// platform trust store, which survives routine certificate renewals
+  /// (e.g. Let's Encrypt rotating the key every 90 days).
   factory AppConfig.resolve({
     required AppEnvironment environment,
     required AppKind kind,
@@ -113,11 +117,13 @@ class AppConfig {
         .map((p) => p.trim())
         .where((p) => p.isNotEmpty)
         .toList(growable: false);
+    // A single pin would lock the fleet out at the next key rotation.
     if (environment == AppEnvironment.prod &&
         isReleaseBuild &&
-        pins.length < 2) {
+        pins.length == 1) {
       throw StateError(
-        'Prod release builds need at least two CERT_PINS (current and backup).',
+        'CERT_PINS in prod release builds needs at least two pins '
+        '(current and backup), or none to use the OS trust store.',
       );
     }
     final keys = rawKeys

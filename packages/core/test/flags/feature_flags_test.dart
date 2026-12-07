@@ -103,13 +103,4 @@ void main() {
       expect(await s.fetch(), isTrue);
     });
   });
-
-  test('task delivery defaults to the socket', () {
-    expect(TaskDelivery.fromSettings(staticSettings()), TaskDelivery.socket);
-    expect(
-      TaskDelivery.fromSettings(staticSettings({'task_delivery': 'BOTH'})),
-      TaskDelivery.both,
-    );
-    expect(TaskDelivery.parse('nonsense'), TaskDelivery.socket);
-  });
 }

@@ -36,7 +36,6 @@ String readinessLabel(AppLocalizations l10n, ReadinessItem item) =>
       ReadinessItem.alertChannel => l10n.readinessAlertChannel,
       ReadinessItem.fullScreenIntent => l10n.readinessFullScreen,
       ReadinessItem.realtime => l10n.readinessRealtime,
-      ReadinessItem.playServices => l10n.readinessPlayServices,
       ReadinessItem.batteryOptimization => l10n.readinessBattery,
     };
 

@@ -16,8 +16,8 @@ make help
 ```
 apps/app_watch      WD1 II app (QR login, no camera)
 apps/app_mobile     phone + tablet app (scanner, responsive)
-packages/core       network, push, offline queue, time, permissions, flags, version, session, theme tokens
-packages/ui_kit     shared widgets, theme, Indonesian ARB (lib/l10n/app_id.arb)
+packages/core       network, socket, offline queue, time, permissions, flags, version, session, theme tokens
+packages/ui_kit     shared widgets, theme, copy in Indonesian and English (lib/l10n/app_id.arb, app_en.arb)
 packages/feature_auth           sign-in, session lifecycle, watch pairing
 packages/feature_task           assignment, countdown, popup, results, history
 packages/feature_availability   check in/out, readiness, shift end, home
@@ -34,7 +34,7 @@ Integration tests (device or emulator, fake backend): `cd apps/app_mobile && fvm
 * [docs/TECH_STACK.md](docs/TECH_STACK.md): what we use and why, architecture and key design points
 * [docs/MAINTENANCE.md](docs/MAINTENANCE.md): onboarding, daily workflow, where to change what, troubleshooting
 * [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): environments, releases, Shorebird patches, MDM rollout, rollback, release checklist
-* [docs/SETUP.md](docs/SETUP.md): toolchain, dart-defines, **credentials you must provide** (Firebase, Shorebird, signing, MDM)
+* [docs/SETUP.md](docs/SETUP.md): toolchain, dart-defines, **credentials you must provide** (Shorebird, signing, MDM)
 * [docs/api_contract.md](docs/api_contract.md): request/response shapes the apps implement
 * [docs/DECISIONS.md](docs/DECISIONS.md): implementation decisions and deviations
 * `.kiro/steering`, `.kiro/skills`, `.kiro/workflows`: rules and playbooks for maintenance with Kiro

@@ -34,6 +34,6 @@ fileMatchPattern: "**/*.dart"
 * UI: build from `ui_kit` components and `AppColors` tokens; no hard-coded colors or strings.
   Use `context.formFactor` / `ResponsiveLayout` / `MaxWidth`; never guess the device at runtime on the watch.
   Watch: Terima, Tolak and main buttons at least 64 dp, no blur, never truncate machine/area/problem text.
-* Strings: add to `packages/ui_kit/lib/l10n/app_id.arb`, run `make l10n`, use `AppLocalizations.of(context)`.
-* Logging: `AppLogger` only. Never log tokens, QR payloads, credentials, FCM tokens or request bodies.
+* Strings: add every key to both `packages/ui_kit/lib/l10n/app_id.arb` (Indonesian, template) and `app_en.arb`
+* Logging: `AppLogger` only. Never log tokens, QR payloads, credentials or request bodies.
 * Keep the editor formatter on; run `make format` before committing.

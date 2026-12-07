@@ -7,7 +7,6 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../push/push_message.dart';
 import '../../realtime/realtime_event.dart';
 import '../../realtime/realtime_models.dart';
 import '../../realtime/realtime_service.dart';
@@ -24,8 +23,7 @@ import '../../realtime/realtime_service.dart';
 ///   out. An accepted job is completed after [repairDuration].
 /// * Watch: enrollment code [demoEnrollmentCode]; a pairing is approved by
 ///   "the phone" automatically after [autoPairDelay].
-/// * Events go to the fake socket ([realtime]) and, as FCM data messages,
-///   to [pushMessages]; the app dedupes them.
+/// * Events go to the fake socket ([realtime]).
 class FakeBackend {
   FakeBackend({
     this.assignDelay = const Duration(seconds: 6),
@@ -51,19 +49,16 @@ class FakeBackend {
   final bool autoPairWatch;
   final DateTime Function() _now;
 
-  final _push = StreamController<Map<String, dynamic>>.broadcast();
   final _uuid = const Uuid();
   final _random = Random();
 
   late final FakeRealtimeService realtime = FakeRealtimeService._(this);
   late final HttpClientAdapter adapter = _FakeAdapter(this);
 
-  /// FCM-style data messages (string values, see `PushMessage`).
-  Stream<Map<String, dynamic>> get pushMessages => _push.stream;
-
   // Session
   String? _token;
   String? _sessionId;
+
   bool _watchSession = false;
   int _failedLogins = 0;
   DateTime? _lockedUntil;
@@ -91,7 +86,6 @@ class FakeBackend {
     _assignTimer?.cancel();
     _declineTimer?.cancel();
     _repairTimer?.cancel();
-    unawaited(_push.close());
     unawaited(realtime._close());
   }
 
@@ -686,10 +680,9 @@ class FakeBackend {
 
   // ------------------------------------------------------------------ utils
 
-  /// Delivers [name] over the socket and, as an FCM data message, over push.
+  /// Delivers [name] over the fake socket.
   void _event(String name, Map<String, Object?> payload) {
     realtime._send(name, payload);
-    if (!_push.isClosed) _push.add(PushMessage.encode(name, payload));
   }
 
   String _iso(DateTime t) => t.toUtc().toIso8601String();

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:core/core.dart';
 
 import 'auth_api.dart';
@@ -13,7 +11,6 @@ class AuthRepository {
     required ErrorMapper errors,
     required TokenStore tokens,
     required SecureStore secure,
-    required PushService push,
     required LocalSessionWiper wiper,
     required AppConfig config,
     required AppClock clock,
@@ -24,7 +21,6 @@ class AuthRepository {
        _errors = errors,
        _tokens = tokens,
        _secure = secure,
-       _push = push,
        _wiper = wiper,
        _config = config,
        _clock = clock,
@@ -36,17 +32,12 @@ class AuthRepository {
   final ErrorMapper _errors;
   final TokenStore _tokens;
   final SecureStore _secure;
-  final PushService _push;
   final LocalSessionWiper _wiper;
   final AppConfig _config;
   final AppClock _clock;
   final RemoteSettings _settings;
   final DeviceIdentity _identity;
   final RequestSigner _signer;
-
-  StreamSubscription<String>? _tokenRefreshSub;
-
-  TaskDelivery get _delivery => TaskDelivery.fromSettings(_settings);
 
   // --------------------------------------------------------------- session
 
@@ -94,7 +85,6 @@ class AuthRepository {
     );
     await _tokens.save(grant.tokens, persist: persist);
     await _secure.writeSession(info);
-    unawaited(registerPushToken());
     return info;
   }
 
@@ -116,10 +106,7 @@ class AuthRepository {
   ///   session), then back to the pairing QR with the device key.
   /// * Phone: `POST /technician-auth/logout`.
   Future<void> endSession({bool callServer = true}) async {
-    await _tokenRefreshSub?.cancel();
-    _tokenRefreshSub = null;
     if (callServer && _tokens.hasSession) {
-      if (_delivery.usesPush) await _unregisterPushToken();
       if (_config.isWatch) {
         await _errors.guard(_api.unpairSelf);
       } else {
@@ -127,35 +114,6 @@ class AuthRepository {
       }
     }
     await _wiper.wipe();
-  }
-
-  // ------------------------------------------------------------------ push
-
-  /// Registers the FCM token with the backend, only when the delivery mode
-  /// uses push (the endpoint is proposed, D-21).
-  Future<void> registerPushToken() async {
-    if (!_delivery.usesPush || !_tokens.hasSession) return;
-    final token = await _push.token();
-    if (token != null) await _sendPushToken(token);
-    _tokenRefreshSub ??= _push.tokenRefreshes.listen(
-      (t) => unawaited(_sendPushToken(t)),
-    );
-  }
-
-  Future<void> _sendPushToken(String token) async {
-    final r = await _errors.guard(
-      () => _api.registerFcmToken({
-        'fcm_token': token,
-        'device_id': ?_identity.deviceId,
-      }),
-    );
-    if (!r.isOk) AppLogger.debug('FCM token not registered');
-  }
-
-  Future<void> _unregisterPushToken() async {
-    final token = await _push.token();
-    if (token == null) return;
-    await _errors.guard(() => _api.unregisterFcmToken({'fcm_token': token}));
   }
 
   // --------------------------------------------------------------- profile

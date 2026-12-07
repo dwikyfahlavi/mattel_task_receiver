@@ -34,7 +34,6 @@ class FeatureTaskPackageModule extends _i526.MicroPackageModule {
           gh<_i366.TaskRepository>(),
           gh<_i494.TaskEventProcessor>(),
           gh<_i494.RealtimeService>(),
-          gh<_i494.PushService>(),
           gh<_i494.TaskNotifications>(),
           gh<_i494.AlertService>(),
           gh<_i494.AppClock>(),

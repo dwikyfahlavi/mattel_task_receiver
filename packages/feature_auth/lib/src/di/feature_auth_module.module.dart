@@ -28,7 +28,6 @@ class FeatureAuthPackageModule extends _i526.MicroPackageModule {
               gh<_i494.ErrorMapper>(),
               gh<_i494.TokenStore>(),
               gh<_i494.SecureStore>(),
-              gh<_i494.PushService>(),
               gh<_i494.LocalSessionWiper>(),
               gh<_i494.AppConfig>(),
               gh<_i494.AppClock>(),
@@ -43,9 +42,7 @@ class FeatureAuthPackageModule extends _i526.MicroPackageModule {
           gh<_i494.AppConfig>(),
           gh<_i494.FeatureFlags>(),
           gh<_i494.TaskEventStore>(),
-          gh<_i494.KeyValueStore>(),
           gh<_i494.RealtimeService>(),
-          gh<_i494.PushService>(),
         ));
   }
 }

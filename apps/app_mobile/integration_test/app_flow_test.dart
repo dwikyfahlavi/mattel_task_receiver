@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:ui_kit/ui_kit.dart';
 
 /// End-to-end flow on a device or emulator against the in-memory fake
 /// backend (doc 20 "Integration"):
@@ -28,15 +29,20 @@ void main() {
       rawKeys: '',
       isReleaseBuild: false,
     );
-    await configureDependencies(
-      getIt,
-      config: config,
-      firebase: const FirebaseStatus(configured: false),
-    );
+    await configureDependencies(getIt, config: config);
     await tester.pumpWidget(
       ShellApp(routes: mobileRoutes(), formFactor: null, getIt: getIt),
     );
     await tester.pumpAndSettle(const Duration(seconds: 2));
+
+    // First start: pick the language once (D-30).
+    // The device may be in English; picking Indonesian keeps the texts below.
+    if (find.byType(LanguageSelectScreen).evaluate().isNotEmpty) {
+      await tester.tap(find.text('Bahasa Indonesia'));
+      await tester.pump();
+      await tester.tap(find.text('Lanjut'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+    }
 
     // Sign in with KPK and the phone-number password.
     await tester.enterText(find.byType(TextField).at(0), FakeBackend.demoKpk);

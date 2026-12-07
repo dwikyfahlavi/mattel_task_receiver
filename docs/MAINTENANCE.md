@@ -21,7 +21,7 @@ Windows: run `make` from Git Bash (or PowerShell with Git's `bash` on PATH). Alw
 | When | Command |
 | --- | --- |
 | After pulling, or after editing a freezed model, Retrofit API, injectable module or Drift table | `make codegen` |
-| After editing `packages/ui_kit/lib/l10n/app_id.arb` | `make l10n` |
+| After editing `packages/ui_kit/lib/l10n/app_id.arb` or `app_en.arb` | `make l10n` |
 | Tests of one package | `make test-one PKG=packages/feature_task` |
 | Golden images changed on purpose | `make goldens`, then review the PNG diff |
 | Before a pull request | `make verify` (same as CI) |
@@ -60,10 +60,10 @@ lib/
 * Shared UI components live in `ui_kit`, not in a feature's `widgets/`.
 
 **Bloc or Cubit?** Use a **Bloc** when a user action hits the network and must not run twice
-(`droppable()`), or when events come from several sources and need ordering (push, timers, lifecycle).
+(`droppable()`), or when events come from several sources and need ordering (socket, timers, lifecycle).
 Everything else is a **Cubit**. Today: Blocs = `TaskSessionBloc`, `AvailabilityBloc`, `HistoryBloc`;
 Cubits = `SessionCubit`, `LoginCubit`, `PairWatchCubit`, `WatchPairingCubit`, `ShiftEndCubit`,
-`CountdownCubit`, `AppGateCubit`.
+`CountdownCubit`, `AppGateCubit`, `PatchGateCubit`.
 
 | Area | Package | State | Screens |
 | --- | --- | --- | --- |
@@ -83,15 +83,15 @@ Cubits = `SessionCubit`, `LoginCubit`, `PairWatchCubit`, `WatchPairingCubit`, `S
 
 | I want to... | Go to |
 | --- | --- |
-| Change UI text | `packages/ui_kit/lib/l10n/app_id.arb` |
+| Change UI text | `packages/ui_kit/lib/l10n/app_id.arb` (Indonesian, template) **and** `app_en.arb` (English); `test/l10n_test.dart` fails if a key or placeholder is missing (D-30) |
 | Replace the logo, wordmark or illustrations | sources in `design/assets/`, bundled files and the export procedure in SETUP.md §4 |
 | Change colors, radii, sizes | `packages/core/lib/src/theme/app_colors.dart` (`AppColors`, `AppShape`), `packages/ui_kit/lib/src/theme/app_theme.dart` |
 | Change a shared widget | `packages/ui_kit/lib/src/widgets/` (update the golden gallery test) |
 | Add or change an API call | the feature's `lib/src/data/` + `docs/api_contract.md` + fake backend (skill `add-api-endpoint`) |
 | Change error messages for an API code | `ApiErrorCode` in `core/lib/src/error/failure.dart`, `failureText` in `ui_kit/lib/src/failure_text.dart` |
 | Change task popup / results / history | `packages/feature_task/lib/src/presentation/` (`task_session/`, `task_popup/`, `task_result/`, `history/`) |
-| Change push handling or event ordering | `core/lib/src/push/` (`push_event.dart`, `task_event_processor.dart`, `background_handler.dart`) and `TaskSessionBloc` (skill `push-and-alerts`) |
-| Change the alert sound/vibration/channel | `core/lib/src/push/task_notifications.dart`, `core/lib/src/alerts/alert_service.dart` (channel changes need a new APK) |
+| Change socket events or event ordering | `core/lib/src/realtime/` (`realtime_event.dart`, `realtime_service.dart`), `core/lib/src/tasks/task_event_processor.dart` and `TaskSessionBloc` (skill `push-and-alerts`) |
+| Change the alert sound/vibration/channel | `core/lib/src/tasks/task_notifications.dart`, `core/lib/src/alerts/alert_service.dart` (channel changes need a new APK) |
 | Change login, session, logout | `packages/feature_auth/` (`SessionCubit` is the only place that ends a session) |
 | Change watch pairing | `feature_auth/lib/src/presentation/watch_pairing/` (watch), `feature_auth/lib/src/presentation/pair_watch/` + `apps/app_mobile/lib/src/pair_watch/view/scan_watch_screen.dart` (phone) |
 | Change Check In/Out, readiness, shift end, home | `packages/feature_availability/` and `core/lib/src/permissions/readiness.dart`, `core/lib/src/session/shift_end_policy.dart` |
@@ -103,25 +103,22 @@ Cubits = `SessionCubit`, `LoginCubit`, `PairWatchCubit`, `WatchPairingCubit`, `S
 | Android build settings | `apps/*/android/app/build.gradle.kts`, `apps/*/android/settings.gradle.kts` (keep both apps in sync) |
 | CI | `.github/workflows/ci.yml` |
 
-### Remote config (D-23)
+### Remote settings (D-23, D-28)
 
-Every value below is read from **Firebase Remote Config first**, then the **Firestore document
-`app_config/<env>`** (`dev`, `staging`, `prod`; same field names), then the compiled-in default. Keep both
-in sync, or use only Firestore if the project stays on the Spark plan. Values apply at the next safe point
-(app start, resume, shift end), never mid-popup.
+There is no Firebase, so the values below are the **compiled-in defaults** (`FeatureFlag.defaults`,
+`ShiftSchedule.defaultJson`, `SessionPolicyFactory.defaultGraceMinutes`). Changing one needs a release or a
+Shorebird patch. `LayeredRemoteSettings` still takes sources, so a backend-served config can be added in
+`CoreModule.remoteSettings` without touching the readers. The version gate (`<app>_min_version` ...) has no
+source yet and stays on `none`.
 
 | Key | Example | Default |
 | --- | --- | --- |
 | `vendor_technician_login`, `auto_logout_mobile`, `in_app_apk_update` | `true` | `false` |
-| `task_delivery` (trade-offs: [DELIVERY_SOCKET_VS_FCM.md](DELIVERY_SOCKET_VS_FCM.md)) | `socket`, `fcm`, `both` | `socket` |
 | `shift_schedule` (Asia/Jakarta) | `{"S1":{"start":"07:00","end":"15:00"},"S2":{"start":"15:00","end":"23:00"},"S3":{"start":"23:00","end":"07:00"}}` | same |
 | `shift_end_grace_minutes` | `30` | `30` |
 | `watch_min_version`, `watch_latest_version`, `mobile_…` | `1.4.0` | none |
 | `watch_update_mode`, `mobile_update_mode` | `force`, `soft`, `none` | `none` |
 | `watch_apk_url`, `watch_apk_sha256`, `watch_release_notes` (and `mobile_…`) | – | none |
-
-Firestore security rules: the apps only read `app_config/*`; allow `read: if true` on that collection and
-no writes from clients.
 
 ### Backend changes
 
@@ -135,12 +132,12 @@ The full list is in `.kiro/steering/architecture-rules.md`. The ones reviewers s
 
 * No `DateTime.now()` in app code; use `AppClock` (and its `format*` helpers for display).
 * Network actions go through Bloc events with `droppable()`.
-* Do not handle task pushes outside `TaskSessionBloc` / `TaskEventProcessor`.
+* Do not handle task events outside `TaskSessionBloc` / `TaskEventProcessor`.
 * Cancel timers and subscriptions in `close()` / `dispose()`.
 * No hard-coded strings or colors in widgets.
 * The watch app must not depend on `mobile_scanner` or anything with camera/ML Kit.
 * Every new screen needs a widget test at all `TestScreens.all` sizes.
-* Never log tokens, QR payloads, credentials or FCM tokens.
+* Never log tokens, QR payloads, credentials or request bodies.
 
 ## 5. Testing
 
@@ -166,11 +163,9 @@ The full list is in `.kiro/steering/architecture-rules.md`. The ones reviewers s
 | `format-check` fails right after codegen | Generated files are excluded from formatting; run `make format` for hand-written files. |
 | Gradle: plugin version "not found" | Check the version exists on Google Maven / Maven Central; READMEs on GitHub can be ahead of releases. |
 | Gradle: "requires core library desugaring" / compileSdk errors | Required by flutter_local_notifications 23; keep `isCoreLibraryDesugaringEnabled`, compileSdk 37 and AGP >= 9.1.1. |
-| Gradle warning about plugins applying KGP (firebase_*) | Harmless today; it goes away when those plugins migrate. Watch the changelogs. |
 | App stops at start with "Entry point is X but the flavor is Y" | Run with matching `--flavor` and `-t lib/main_<flavor>.dart` (use `make run`). |
-| App logs "Firebase is not configured" | No `google-services.json` for that flavor. The app still works without push; see SETUP.md. |
 | "Periksa tanggal dan jam perangkat" on a device | Device clock is off by more than 5 minutes or TLS fails on a wrong date. Fix the device time. |
-| Task never pops up on a device | Check the readiness checklist (notifications, channel, full-screen intent, Play Services, battery exemption) and `make logcat`. Tasks missed while offline are recovered from `GET tasks/current` on resume. |
+| Task never pops up on a device | Check the readiness checklist (notifications, channel, full-screen intent, socket connected, battery exemption) and `make logcat`. Tasks missed while offline are recovered from `GET tasks/current` on resume. |
 | Side button does nothing on the watch | Find the key code with `make logcat` and set `WATCH_ACCEPT_KEYCODES`. |
 | Golden test fails after a dependency upgrade | Review the image diff in `test/failures/`; if the change is intended, `make goldens`. |
 
@@ -187,9 +182,8 @@ The full list is in `.kiro/steering/architecture-rules.md`. The ones reviewers s
 From spec section 22 and DECISIONS.md:
 
 * Agree the API contract (`docs/api_contract.md`) with the backend, including the pair-session status endpoint.
-* Plan the FCM token → FID migration with the backend (D-03).
 * Confirm cutoff source and `grace_seconds`, and what happens to a task still In Progress after the grace period.
 * Confirm Ndevor capabilities (silent install, permission pre-grant, battery exemption).
-* Measure FCM latency and battery on the WD1 II (spec 9.5).
+* Measure socket reconnect time and battery on the WD1 II (spec 9.5).
 * Set up iOS flavors and signing on a Mac (DEPLOYMENT.md §10).
 * Replace the placeholder logo and illustration.

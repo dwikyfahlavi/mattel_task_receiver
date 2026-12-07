@@ -2,7 +2,7 @@ import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
 
-/// Sink for non-fatal errors (Crashlytics when Firebase is configured).
+/// Sink for non-fatal errors (a crash reporter can be plugged in here).
 typedef ErrorReporter = void Function(
   Object error,
   StackTrace? stack,
@@ -10,7 +10,7 @@ typedef ErrorReporter = void Function(
 );
 
 /// Logging that never prints secrets (doc 17.1): never pass tokens, QR
-/// payloads, credentials or FCM tokens. Messages are logged locally only in
+/// payloads, credentials or request bodies. Messages are logged locally only in
 /// debug builds; warnings and errors also go to [reporter].
 abstract final class AppLogger {
   static ErrorReporter? reporter;

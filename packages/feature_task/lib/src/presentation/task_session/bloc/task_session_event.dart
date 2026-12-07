@@ -57,9 +57,8 @@ final class TaskResultClosed extends TaskSessionEvent {
   const TaskResultClosed();
 }
 
-/// A socket event or a push (both channels, D-21).
+/// A socket event (D-28).
 final class _EventReceived extends TaskSessionEvent {
-  const _EventReceived(this.event, {this.fromPush = false});
+  const _EventReceived(this.event);
   final RealtimeEvent event;
-  final bool fromPush;
 }
