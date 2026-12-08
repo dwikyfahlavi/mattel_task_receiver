@@ -1,9 +1,11 @@
-# All UI copy lives in lib/l10n/app_id.arb (Indonesian, doc A.8).
+# UI copy: lib/l10n/app_id.arb (Indonesian, the template, doc A.8) and
+# lib/l10n/app_en.arb (English, D-30). Every key must exist in both; the test
+# test/l10n_test.dart checks it.
 # Regenerate with `make l10n` (or `flutter gen-l10n` in this package).
 arb-dir: lib/l10n
 template-arb-file: app_id.arb
 output-dir: lib/l10n/generated
 output-localization-file: app_localizations.dart
 output-class: AppLocalizations
-preferred-supported-locales: [id]
+preferred-supported-locales: [id, en]
 nullable-getter: false

@@ -47,29 +47,6 @@ class FakeConnectivity implements ConnectivityService {
   Future<void> dispose() => _c.close();
 }
 
-/// FCM: events arrive through [send] like foreground data messages.
-class FakePush implements PushService {
-  final controller = StreamController<IncomingPush>.broadcast();
-
-  void send(String event, Object? payload) => controller.add(
-    IncomingPush(
-      PushMessage.parse(PushMessage.encode(event, payload)),
-      PushOrigin.foreground,
-    ),
-  );
-
-  @override
-  Stream<IncomingPush> get messages => controller.stream;
-  @override
-  Stream<String> get tokenRefreshes => const Stream.empty();
-  @override
-  Future<String?> token() async => 'token';
-  @override
-  Future<void> deleteToken() async {}
-  @override
-  Future<IncomingPush?> initialMessage() async => null;
-}
-
 /// The socket: events arrive through [send]; [connected] is set by tests.
 class FakeRealtime implements RealtimeService {
   final _events = StreamController<RealtimeEvent>.broadcast();

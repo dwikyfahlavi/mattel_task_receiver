@@ -118,7 +118,7 @@ final class ApiFailure extends Failure {
   String toString() => 'ApiFailure($statusCode, $code)';
 }
 
-/// Anything else. Logged to Crashlytics by the mapper.
+/// Anything else. Logged by the mapper.
 final class UnexpectedFailure extends Failure {
   const UnexpectedFailure([this.error]);
   final Object? error;

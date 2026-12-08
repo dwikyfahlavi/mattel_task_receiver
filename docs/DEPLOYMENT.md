@@ -1,23 +1,22 @@
 # Deployment
 
-How to build, release, patch and roll back both apps. One-time account setup (Firebase, Shorebird,
+How to build, release, patch and roll back both apps. One-time account setup (Shorebird,
 keystore, MDM) is in [SETUP.md](SETUP.md); this document assumes it is done. Run `make setup-check`
 to see which files are still missing.
 
 ## 1. Environments
 
-| Flavor | Entry point | Android application id | Backend | Firebase project | Shorebird track |
+| Flavor | Entry point | Android application id | Backend | Shorebird track |
 | --- | --- | --- | --- | --- | --- |
-| `dev` | `lib/main_dev.dart` | `com.altimeda.mattel.<app>.dev` | fake (default) or `API_BASE_URL` | dev | `staging` |
-| `staging` | `lib/main_staging.dart` | `com.altimeda.mattel.<app>.staging` | staging URL (required) | staging | `staging` |
-| `prod` | `lib/main_prod.dart` | `com.altimeda.mattel.<app>` | prod URL (required) | prod | `stable` |
+| `dev` | `lib/main_dev.dart` | `com.altimeda.mattel.<app>.dev` | fake (default) or `API_BASE_URL` | `staging` |
+| `staging` | `lib/main_staging.dart` | `com.altimeda.mattel.<app>.staging` | staging URL (required) | `staging` |
+| `prod` | `lib/main_prod.dart` | `com.altimeda.mattel.<app>` | prod URL (required) | `stable` |
 
 `<app>` is `watch` or `mobile`. The three flavors install side by side on one device.
 
 Rules enforced at startup or build time:
 
-* The entry point and `--flavor` must match, otherwise the app stops at startup (the FCM background
-  isolate reads the flavor, so a mismatch would send receipts to the wrong backend).
+* The entry point and `--flavor` must match, otherwise the app stops at startup (a mismatch would talk to the wrong backend).
 * Staging and prod refuse the fake backend and require an `https://` `API_BASE_URL`.
 * Prod release builds refuse to start with fewer than two `CERT_PINS`.
 
@@ -36,7 +35,7 @@ Use the **same DEFINES** for a release and every patch of that release.
 | Dart code only (logic, UI, copy, Dart dependencies without native code) | **Shorebird patch** |
 | Native code, Flutter plugins, Gradle, AndroidManifest, permissions, notification channel, app icon, Flutter SDK version | **New APK** via MDM |
 | Raising `min_version` (forcing users off a version) | **New APK** first, then update the backend config |
-| Turning a feature on or off | **Remote Config** flag, no build |
+| Turning a feature on or off | compiled-in flag (needs a Shorebird patch or release) |
 
 When unsure, ship an APK. A patch that needs native changes will fail at runtime.
 
@@ -62,7 +61,7 @@ When unsure, ship an APK. A patch that needs native changes will fail at runtime
 
 Push a tag `vX.Y.Z`. The `release` job in `.github/workflows/ci.yml`:
 
-1. writes the keystore and the prod `google-services.json` from secrets,
+1. writes the keystore from secrets,
 2. runs `make shorebird-release APP=<app> ENV=prod` with the prod DEFINES (this creates the Shorebird
    release **and** the signed APK),
 3. uploads the APK as a build artifact.
@@ -76,7 +75,7 @@ make shorebird-release APP=watch ENV=prod DEFINES="--dart-define=API_BASE_URL=..
 ```
 
 Requires `shorebird login`, `apps/app_watch/shorebird.yaml`, `apps/app_watch/android/key.properties`
-and the prod `google-services.json`.
+
 
 Without Shorebird (no patching possible for this build):
 
@@ -96,12 +95,7 @@ This adds `--obfuscate --split-debug-info=build/symbols/<app>-<env> --tree-shake
 
 ### 4.4 Keep the debug symbols
 
-Obfuscated builds produce symbol files in `build/symbols/<app>-<env>`. Archive them per version, and
-upload them to Crashlytics so stack traces are readable:
-
-```
-firebase crashlytics:symbols:upload --app=<FIREBASE_ANDROID_APP_ID> build/symbols/<app>-prod
-```
+Obfuscated builds produce symbol files in `build/symbols/<app>-<env>`. Archive them per version so stack traces from the field can be de-obfuscated (`flutter symbolize`).
 
 ### 4.5 Roll out with Ndevor MDM
 
@@ -135,11 +129,17 @@ Raising `min_version` before the APK reaches the devices locks technicians out.
 make shorebird-patch APP=watch ENV=prod DEFINES="--dart-define=API_BASE_URL=... --dart-define=CERT_PINS=..."
 ```
 
-4. How the app applies it (`PatchUpdater` in `core/lib/src/update/update_services.dart`):
-   * The app checks and downloads in the background after the first frame and on resume.
-   * **Watch**: restarts itself after the shift-end logout (no one signed in, nothing in progress).
-   * **Phone/tablet**: the patch is applied on the next cold start.
+4. How the app applies it (`PatchUpdater` in `core/lib/src/update/update_services.dart`, `PatchGateCubit`
+   in `app_shell`, D-29):
+   * The app checks and downloads in the background after the first frame, on resume and every 30 minutes.
+   * As soon as the patch is downloaded, **every device is blocked** by "Pembaruan Siap Dipasang" (version,
+     current patch, new patch) until the user taps **Mulai Ulang Sekarang**. This applies signed in or out.
+   * Never during a job: while a work order is Assigned or In Progress the screen waits and appears when
+     the job ends.
+   * **Watch**: still restarts by itself after the shift-end logout if a patch is waiting.
+   * iOS cannot restart itself: the screen asks the user to close and reopen the app.
    * Prod builds read the `stable` track; dev and staging builds read the `staging` track.
+   * Because every device blocks within about 30 minutes of a patch, publish patches outside peak hours.
 5. To pilot a patch, patch the **staging** flavor release first and test it on staging devices, then patch prod.
    Check the current Shorebird CLI and console for track promotion and patch rollback options; they
    change between Shorebird versions.
@@ -150,7 +150,7 @@ Do not patch changes listed under "New APK" in §2.
 
 Disabled by default. To use it:
 
-1. Set Remote Config `in_app_apk_update = true` for the target environment.
+1. Set the `in_app_apk_update` default to `true` in `FeatureFlag` for the target build.
 2. Host the signed APK on HTTPS and put `apk: { url, sha256 }` in `GET app/config`.
 3. The update screen downloads it, verifies SHA-256, then opens the system installer. The user must
    allow "install unknown apps" for this app; Android always asks for confirmation unless the app is device owner.
@@ -160,7 +160,7 @@ Disabled by default. To use it:
 | Problem | Action |
 | --- | --- |
 | Bad Shorebird patch | Roll the patch back in the Shorebird console/CLI. Devices return to the release code on their next restart. |
-| Bad feature behind a flag | Turn the Remote Config flag off. Applied on the next app start or resume. |
+| Bad feature behind a flag | Turn the flag off in a Shorebird patch (or a new release). |
 | Bad APK | Android does not allow installing a lower `versionCode`. Build the previous good code with a **higher** build number (e.g. `1.4.2+58` → re-release 1.4.1 code as `1.4.3+59`) and push it through MDM. |
 | Version gate blocks users by mistake | Lower `min_version` / set `update_mode: none` on the backend. The blocking screen has a "Coba Lagi" button that rechecks immediately; otherwise devices recheck at the next app start, on resume after 3 hours, or on reconnect after an offline check. |
 
@@ -176,7 +176,7 @@ Disabled by default. To use it:
 * [ ] Shift end: banner 15 min before; logout at the cutoff (watch); no logout while In Progress.
 * [ ] Times shown in WIB with the device set to another time zone.
 * [ ] Version gate: soft prompt and force screen with a test config.
-* [ ] Battery over a full shift and FCM latency (spec 9.5) for major releases.
+* [ ] Battery over a full shift and socket reconnect time (spec 9.5) for major releases.
 
 ## 9. CI reference
 
@@ -193,6 +193,6 @@ check available versions with `shorebird flutter versions list`). When upgrading
 ## 10. iOS tablet
 
 The code supports iOS, but iOS flavors (Xcode schemes and build configurations for dev/staging/prod),
-signing, the APNs key in Firebase and `GoogleService-Info.plist` are **not set up yet**. This needs a
+signing are **not set up yet**. This needs a
 Mac with Xcode. Until then, iOS runs only for local testing with `lib/main_dev.dart` and no `--flavor`
 (the startup check treats a missing flavor as dev and rejects the staging/prod entry points).

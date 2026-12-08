@@ -1,4 +1,4 @@
-﻿import 'package:core/core.dart';
+import 'package:core/core.dart';
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
@@ -74,14 +74,4 @@ abstract class AuthApi {
   /// Watch, end of shift: checks out and ends the watch session.
   @POST('technicians/me/unpair')
   Future<UnpairDto> unpairSelf();
-
-  // --------------------------------------------------- push (proposed)
-
-  /// Not on the backend yet (DECISIONS D-21). Called only when the delivery
-  /// mode uses FCM; a 404 is ignored.
-  @POST('devices/fcm-token')
-  Future<void> registerFcmToken(@Body() Map<String, dynamic> body);
-
-  @DELETE('devices/fcm-token')
-  Future<void> unregisterFcmToken(@Body() Map<String, dynamic> body);
 }

@@ -22,7 +22,6 @@ class AvailabilityBloc extends Bloc<AvailabilityEvent, AvailabilityState> {
     required ConnectivityService connectivity,
     required AppClock clock,
     RealtimeService? realtime,
-    PushService? push,
   }) : _repo = repository,
        _readiness = readiness,
        _tasks = tasks,
@@ -72,10 +71,7 @@ class AvailabilityBloc extends Bloc<AvailabilityEvent, AvailabilityState> {
       if (status != null) add(_StatusReceived(status));
     }
 
-    _eventSubs = [
-      if (realtime != null) realtime.events.listen(onEvent),
-      if (push != null) push.messages.listen((m) => onEvent(m.event)),
-    ];
+    _eventSubs = [if (realtime != null) realtime.events.listen(onEvent)];
   }
 
   late final List<StreamSubscription<Object?>> _eventSubs;

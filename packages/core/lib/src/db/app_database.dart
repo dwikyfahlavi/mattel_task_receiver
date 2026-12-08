@@ -84,8 +84,7 @@ class KeyValues extends Table {
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
-  /// Opens the on-device database. Safe to call from the FCM background
-  /// isolate: both isolates share one instance (`shareAcrossIsolates`).
+  /// Opens the on-device database (one instance shared across isolates).
   factory AppDatabase.open() => AppDatabase(
     driftDatabase(
       name: 'mattel_tasks',
@@ -101,7 +100,7 @@ class AppDatabase extends _$AppDatabase {
     onCreate: (m) => m.createAll(),
     onUpgrade: (m, from, to) async {
       if (from < 2) {
-        // v1 targeted the proposed FCM contract (task versions, Selesai
+        // v1 targeted a proposed contract (task versions, Selesai
         // queue). Nothing in it is valid against the real backend, and it
         // only held short-lived session data, so start over.
         await customStatement('DROP TABLE IF EXISTS task_versions');

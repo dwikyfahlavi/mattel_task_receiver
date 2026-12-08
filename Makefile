@@ -16,8 +16,11 @@ ADB     ?= adb
 APP    ?= mobile
 ENV    ?= dev
 DEVICE ?=
+# Prod backend. Applied only when ENV=prod so dev/staging never hit production.
+# Optional pinning: append --dart-define=CERT_PINS=<current>,<backup> (2+ pins).
+PROD_DEFINES ?= --dart-define=API_BASE_URL=https://api-smart.ptmi-online.com/
 # Extra --dart-define flags, e.g. DEFINES="--dart-define=API_BASE_URL=https://..."
-DEFINES ?=
+DEFINES ?= $(if $(filter prod,$(ENV)),$(PROD_DEFINES),)
 
 APP_DIR  := apps/app_$(APP)
 ENTRY    := lib/main_$(ENV).dart
@@ -59,11 +62,7 @@ check-args:
 doctor: ## Check the Flutter and Dart toolchain
 	$(FLUTTER) doctor -v
 
-setup-check: ## Report which external configs (Firebase, Shorebird, signing) are present
-	@for app in watch mobile; do for env in dev staging prod; do \
-	    f=apps/app_$$app/android/app/src/$$env/google-services.json; \
-	    if [ -f $$f ]; then echo "OK      $$f"; else echo "MISSING $$f"; fi; \
-	done; done
+setup-check: ## Report which external configs (Shorebird, signing) are present
 	@for app in watch mobile; do \
 	    if [ -f apps/app_$$app/shorebird.yaml ]; then echo "OK      apps/app_$$app/shorebird.yaml"; else echo "MISSING apps/app_$$app/shorebird.yaml (run: shorebird init)"; fi; \
 	    if [ -f apps/app_$$app/android/key.properties ]; then echo "OK      apps/app_$$app/android/key.properties"; else echo "MISSING apps/app_$$app/android/key.properties (release signing)"; fi; \
@@ -161,8 +160,8 @@ install: check-args ## Install the built release APK on a device (DEVICE=<id>)
 devices: ## List connected adb devices
 	$(ADB) devices -l
 
-logcat: ## Show Flutter and FCM logs from the device
-	$(ADB) $(if $(DEVICE),-s $(DEVICE),) logcat -v time flutter:V FirebaseMessaging:V *:S
+logcat: ## Show Flutter logs from the device
+	$(ADB) $(if $(DEVICE),-s $(DEVICE),) logcat -v time flutter:V *:S
 
 # Shorebird ships its own Flutter fork; pin it to the FVM version (.fvmrc /
 # `fvm flutter --version`) so releases build with the tested SDK.

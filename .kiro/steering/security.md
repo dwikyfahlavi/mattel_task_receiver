@@ -1,8 +1,7 @@
-﻿# Security rules (spec 8, 17)
+# Security rules (spec 8, 17)
 
 * Tokens live only in `SecureStore`/`TokenStore`. Drift holds no secrets or personal data.
-* Push and socket carry events only; tokens come over HTTPS (login, watch exchange). Never put tokens in push
-  payloads or QR codes; a snapshot is never accepted over push.
+* The socket carries events only; tokens come over HTTPS (login, watch exchange). Never put tokens in QR codes.
 * The watch private key never leaves the Android Keystore; only the public key is sent at enrollment.
   Never log signatures, nonces, enrollment or pairing codes.
 * The phone never sends a `user_id` for pairing; the server derives it from the bearer token.

@@ -2,6 +2,12 @@
 abstract final class ShellPaths {
   static const splash = '/splash';
   static const update = '/update';
+
+  /// Shorebird patch downloaded: restart to continue (D-29).
+  static const patch = '/patch';
+
+  /// One-time language choice on phone and tablet (D-30).
+  static const language = '/language';
   static const home = '/home';
   static const history = '/history';
 

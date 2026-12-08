@@ -44,8 +44,7 @@ class DefaultFeatureFlags implements FeatureFlags {
   Future<void> applyPending() async {}
 }
 
-/// Flags read from [RemoteSettings] (Remote Config, then the Firestore
-/// backup, then the compiled-in default).
+/// Flags read from [RemoteSettings] (compiled-in defaults unless a source serves a value).
 class RemoteFeatureFlags implements FeatureFlags {
   RemoteFeatureFlags(this._settings);
 

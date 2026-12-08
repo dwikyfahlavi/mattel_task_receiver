@@ -1,25 +1,9 @@
-import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 import java.util.Properties
 
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android Gradle plugin.
     id("dev.flutter.flutter-gradle-plugin")
-    id("com.google.gms.google-services")
-}
-
-// Firebase config per flavor: android/app/src/<flavor>/google-services.json
-// (see docs/SETUP.md). Builds without it still work: Firebase features are
-// disabled at runtime. Crashlytics' Gradle plugin (R8 mapping upload) is
-// applied only when every flavor has its file.
-val flavorNames = listOf("dev", "staging", "prod")
-val hasAllFirebaseConfigs = flavorNames.all { file("src/$it/google-services.json").exists() }
-if (hasAllFirebaseConfigs) {
-    apply(plugin = "com.google.firebase.crashlytics")
-}
-
-googleServices {
-    missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN
 }
 
 // Release signing from android/key.properties (never committed) or CI env vars.
@@ -44,7 +28,6 @@ android {
 
     defaultConfig {
         applicationId = "com.altimeda.mattel.mobile"
-        // Firebase BoM 35 requires API 24.
         minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

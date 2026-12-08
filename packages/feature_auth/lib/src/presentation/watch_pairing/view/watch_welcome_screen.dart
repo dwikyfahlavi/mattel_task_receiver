@@ -10,12 +10,20 @@ class WatchWelcomeScreen extends StatelessWidget {
     required this.onLoginWithQr,
     required this.year,
     this.sessionEndMessage,
+    this.languageSwitch,
+    this.appVersion,
     super.key,
   });
 
   final VoidCallback onLoginWithQr;
   final int year;
   final String? sessionEndMessage;
+
+  /// Language control next to the logo (D-30), built by the app.
+  final Widget? languageSwitch;
+
+  /// Running version, already formatted (`1.0.0 (1) · Patch 2`).
+  final String? appVersion;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +41,17 @@ class WatchWelcomeScreen extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    AppLogoHeader(size: compact ? 24 : 36, centered: true),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AppLogoHeader(
+                            size: compact ? 24 : 36,
+                            centered: true,
+                          ),
+                        ),
+                        ?languageSwitch,
+                      ],
+                    ),
                     Column(
                       children: [
                         const SizedBox(height: 8),
@@ -67,6 +85,16 @@ class WatchWelcomeScreen extends StatelessWidget {
                         if (!compact) ...[
                           const SizedBox(height: 6),
                           CopyrightText(year: year),
+                          if (appVersion != null) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              l10n.profileAppVersion(appVersion!),
+                              textAlign: TextAlign.center,
+                              style: theme.bodySmall?.copyWith(
+                                color: AppColors.of(context).textMuted,
+                              ),
+                            ),
+                          ],
                         ],
                       ],
                     ),

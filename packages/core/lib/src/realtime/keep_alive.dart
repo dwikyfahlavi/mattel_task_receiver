@@ -23,6 +23,17 @@ class ForegroundKeepAlive {
     }
   }
 
+  /// Replaces the text of the ongoing notification (language change). The
+  /// service re-posts it on the same id; no-op when not running.
+  Future<void> updateText({required String title, required String body}) async {
+    if (!_running) return;
+    try {
+      await _bridge.startKeepAlive(title: title, body: body);
+    } on Object catch (e) {
+      AppLogger.warn('Keep-alive text could not be updated', error: e);
+    }
+  }
+
   Future<void> stop() async {
     if (!_running) return;
     _running = false;

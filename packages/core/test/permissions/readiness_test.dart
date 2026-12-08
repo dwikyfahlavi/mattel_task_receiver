@@ -1,4 +1,4 @@
-﻿import 'package:core/core.dart';
+import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -8,7 +8,6 @@ class _Probe implements ReadinessProbe {
   PermissionStatus notification = PermissionStatus.granted;
   bool channel = true;
   bool fullScreen = true;
-  bool playServices = true;
   bool realtime = true;
   bool battery = true;
   bool throwOnChannel = false;
@@ -27,8 +26,6 @@ class _Probe implements ReadinessProbe {
 
   @override
   Future<bool> canUseFullScreenIntent() async => fullScreen;
-  @override
-  Future<bool> playServicesAvailable() async => playServices;
   @override
   bool isRealtimeConnected() => realtime;
   @override
@@ -67,27 +64,7 @@ void main() {
     });
   }
 
-  group('delivery mode (D-21)', () {
-    test('socket mode: Play Services only warns', () async {
-      probe.playServices = false;
-      final r = await service.check();
-      expect(r.canCheckIn, isTrue);
-      expect(r.failures.single.item, ReadinessItem.playServices);
-    });
-
-    test('FCM mode: Play Services blocks, the socket is not checked', () async {
-      probe
-        ..playServices = false
-        ..realtime = false;
-      final r = await ReadinessService(
-        probe,
-        AppKind.mobile,
-        delivery: () => TaskDelivery.fcm,
-      ).check();
-      expect(r.canCheckIn, isFalse);
-      expect(r.failures.single.item, ReadinessItem.playServices);
-    });
-
+  group('socket delivery (D-28)', () {
     test('offline: the socket item does not fail twice', () async {
       probe
         ..online = false

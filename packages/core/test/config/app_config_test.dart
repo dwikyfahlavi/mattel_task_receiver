@@ -51,7 +51,15 @@ void main() {
     );
   });
 
-  test('prod release builds need two pins', () {
+  test('prod release builds without pins use the OS trust store', () {
+    // Arrange & Act
+    final c = build(env: AppEnvironment.prod, url: 'https://x', release: true);
+
+    // Assert
+    expect(c.certificatePins, isEmpty);
+  });
+
+  test('prod release builds with pins need at least two', () {
     expect(
       () => build(
         env: AppEnvironment.prod,

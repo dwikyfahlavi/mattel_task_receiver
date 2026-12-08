@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:core/core.dart';
 import 'package:feature_auth/feature_auth.dart';
@@ -11,6 +11,8 @@ import 'package:go_router/go_router.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../gate/cubit/app_gate_cubit.dart';
+import '../gate/cubit/patch_gate_cubit.dart';
+import '../language/cubit/language_cubit.dart';
 import '../routing/shell_paths.dart';
 import '../routing/shell_routes.dart';
 import '../view/splash_screen.dart';
@@ -48,7 +50,6 @@ class _ShellAppState extends State<ShellApp> {
     connectivity: _g<ConnectivityService>(),
     clock: _g<AppClock>(),
     realtime: _g<RealtimeService>(),
-    push: _g<PushService>(),
   );
   late final RealtimeService _realtime = _g<RealtimeService>();
   late final ForegroundKeepAlive _keepAlive = _g<ForegroundKeepAlive>();
@@ -63,10 +64,26 @@ class _ShellAppState extends State<ShellApp> {
     onShiftEnd: () => unawaited(_gate.check()),
   );
   late final AppGateCubit _gate = AppGateCubit(_g<VersionGate>());
+  late final PatchGateCubit _patch = PatchGateCubit(
+    updater: _g<PatchUpdater>(),
+    taskActiveChanges: _tasks.stream.map(_isTaskActive).distinct(),
+    taskActive: _isTaskActive(_tasks.state),
+  );
+  late final LanguageCubit _language = LanguageCubit(
+    store: _g<LanguageStore>(),
+    deviceLanguage: AppLanguage.tryParse(
+      WidgetsBinding.instance.platformDispatcher.locale.languageCode,
+    ),
+  );
   final _navigatorKey = GlobalKey<NavigatorState>();
   late final _RouterRefresh _refresh = _RouterRefresh([
     _gate.stream,
     _session.stream,
+    // Only when blocking changes, so a download step does not rerun routing.
+    _patch.stream.map((s) => s.blocks).distinct(),
+    // A force update waits for the job to end (D-29).
+    _tasks.stream.map(_isTaskActive).distinct(),
+    _language.stream.map((s) => (s.restored, s.chosen)).distinct(),
   ]);
   late final GoRouter _router = _buildRouter();
   late final AppLifecycleListener _lifecycle;
@@ -88,6 +105,7 @@ class _ShellAppState extends State<ShellApp> {
 
     _subs
       ..add(_session.stream.listen(_onSession))
+      ..add(_language.stream.listen((s) => _applyLanguage(s.language)))
       ..add(
         connectivity.onlineChanges.listen((online) {
           if (online) _onRegainedAttention(fromConnectivity: true);
@@ -121,26 +139,65 @@ class _ShellAppState extends State<ShellApp> {
     if (offset != null) {
       _g<SystemAppClock>().seedOffset(Duration(milliseconds: offset));
     }
+    await _language.restore();
+    _applyLanguage(_language.state.language);
     await _session.restore();
+  }
+
+  /// What the widget tree cannot localize by itself: date names, the task
+  /// alert and the keep-alive notification.
+  void _applyLanguage(AppLanguage language) {
+    JakartaTime.useLocale(language.intlLocale);
+    final l10n = lookupAppLocalizations(Locale(language.code));
+    _g<TaskNotifications>().copy = TaskAlertCopy(
+      title: l10n.taskNewTitle,
+      respondWithin: l10n.taskRespondWithin,
+    );
+    unawaited(
+      _keepAlive.updateText(
+        title: l10n.keepAliveTitle,
+        body: l10n.keepAliveBody,
+      ),
+    );
   }
 
   /// Work that must not delay the first frame (doc 18).
   Future<void> _afterFirstFrame() async {
+    // Version and running patch for Profile, on every build.
+    unawaited(_patch.loadVersion());
     final settings = _g<RemoteSettings>();
     if (settings is LayeredRemoteSettings) await settings.initialize();
     await settings.fetch();
     if (!_tasks.state.isAssigned) await settings.applyPending();
-    await _g<PatchUpdater>().checkAndDownload();
+    // Background download, then the blocking restart screen (D-29).
+    _patch.start();
   }
 
-  TaskDelivery get _delivery => TaskDelivery.fromSettings(_g<RemoteSettings>());
+  /// Profil > Bahasa.
+  Future<void> _pickLanguage(BuildContext context) async {
+    final picked = await showLanguageSheet(
+      context,
+      current: _language.state.language,
+    );
+    if (picked != null && picked != _language.state.language) {
+      await _language.choose(picked);
+    }
+  }
 
-  /// Socket and keep-alive service while signed in (D-21). FCM needs
-  /// neither: it wakes the app by itself.
+  /// A job the restart screen must not interrupt (doc 13.2).
+  static bool _isTaskActive(TaskSessionState s) =>
+      s.isAssigned || s.isInProgress;
+
+  /// The socket and its keep-alive service while signed in (DECISIONS D-28).
+  ///
+  /// The backend has no push, so the socket is the only way a job arrives and
+  /// must stay up with the screen off. Battery: the service holds no wake lock
+  /// and shows one quiet notification; the socket sends no traffic of its own
+  /// (heartbeats are the server's), does not retry without a network, and
+  /// spreads its retries (see `SocketIoRealtimeService`).
   Future<void> _startDelivery() async {
-    if (!_delivery.usesSocket) return;
     _realtime.start(RealtimeMode.paired);
-    final l10n = lookupAppLocalizations(const Locale('id'));
+    final l10n = lookupAppLocalizations(Locale(_language.state.language.code));
     await _keepAlive.start(
       title: l10n.keepAliveTitle,
       body: l10n.keepAliveBody,
@@ -159,7 +216,6 @@ class _ShellAppState extends State<ShellApp> {
         _tasks.add(const TaskSessionStarted());
         _availability.add(const AvailabilityStarted());
         _g<OutboxService>().start();
-        unawaited(_g<AuthRepository>().registerPushToken());
         unawaited(_startDelivery());
         _shift.evaluate();
       case SessionUnauthenticated():
@@ -195,7 +251,7 @@ class _ShellAppState extends State<ShellApp> {
     if (!fromConnectivity) {
       // Safe point: never mid-popup (doc 14).
       if (safePoint) unawaited(_g<RemoteSettings>().applyPending());
-      unawaited(_g<PatchUpdater>().checkAndDownload());
+      unawaited(_patch.check());
     }
   }
 
@@ -209,11 +265,24 @@ class _ShellAppState extends State<ShellApp> {
         final loc = state.matchedLocation;
         final gate = _gate.state;
         final session = _session.state;
-        if (session is SessionUnknown || gate is GateChecking) {
+        if (session is SessionUnknown ||
+            gate is GateChecking ||
+            !_language.state.restored) {
           return loc == ShellPaths.splash ? null : ShellPaths.splash;
         }
-        if (gate is GateForceUpdate) {
+        // Never interrupt a job: the update screens wait until it ends.
+        final taskActive = _isTaskActive(_tasks.state);
+        if (gate is GateForceUpdate && !taskActive) {
           return loc == ShellPaths.update ? null : ShellPaths.update;
+        }
+        // A downloaded patch blocks every screen, signed in or not, until
+        // the restart. Never while a job is open (PatchGateState.blocks).
+        if (_patch.state.blocks) {
+          return loc == ShellPaths.patch ? null : ShellPaths.patch;
+        }
+        // One-time choice on every device, before sign-in (D-30).
+        if (!_language.state.chosen) {
+          return loc == ShellPaths.language ? null : ShellPaths.language;
         }
         final signedOut = routes.signedOutPaths;
         if (session is SessionUnauthenticated) {
@@ -221,6 +290,8 @@ class _ShellAppState extends State<ShellApp> {
         }
         if (loc == ShellPaths.splash ||
             loc == ShellPaths.update ||
+            loc == ShellPaths.patch ||
+            loc == ShellPaths.language ||
             signedOut.contains(loc)) {
           return ShellPaths.home;
         }
@@ -243,6 +314,27 @@ class _ShellAppState extends State<ShellApp> {
             ),
             updater: _g<ApkUpdater>(),
             onRetry: _gate.check,
+          ),
+        ),
+        GoRoute(
+          path: ShellPaths.language,
+          builder: (context, _) => LanguageSelectScreen(
+            initial: _language.state.language,
+            onConfirm: (l) => unawaited(_language.choose(l)),
+          ),
+        ),
+        GoRoute(
+          path: ShellPaths.patch,
+          builder: (context, _) => BlocBuilder<PatchGateCubit, PatchGateState>(
+            buildWhen: (a, b) => a.status != b.status,
+            builder: (context, s) => PatchRestartScreen(
+              appVersion: s.status.appVersion,
+              buildNumber: s.status.buildNumber,
+              currentPatch: s.status.currentPatch,
+              nextPatch: s.status.nextPatch,
+              canRestartItself: _g<PatchUpdater>().canRestartItself,
+              onRestart: _patch.restart,
+            ),
           ),
         ),
         GoRoute(
@@ -284,14 +376,33 @@ class _ShellAppState extends State<ShellApp> {
           builder: (context, _) {
             final info = _session.state.infoOrNull;
             if (info == null) return const SplashScreen();
-            return ProfileScreen(
-              repository: _g<AuthRepository>(),
-              user: info.user,
-              // Only the phone can list and unpair watches.
-              showWatches: !_config.isWatch,
-              onBack: () => context.pop(),
-              onOpenAttendance: () => context.push(ShellPaths.attendance),
-              onLogout: () => logoutWithConfirm(context),
+            return BlocBuilder<PatchGateCubit, PatchGateState>(
+              buildWhen: (a, b) =>
+                  a.status.appVersion != b.status.appVersion ||
+                  a.status.buildNumber != b.status.buildNumber ||
+                  a.status.currentPatch != b.status.currentPatch,
+              builder: (context, patch) => ProfileScreen(
+                repository: _g<AuthRepository>(),
+                user: info.user,
+                // Only the phone can list and unpair watches.
+                showWatches: !_config.isWatch,
+                onBack: () => context.pop(),
+                onOpenAttendance: () => context.push(ShellPaths.attendance),
+                onLogout: () => logoutWithConfirm(context),
+                languageLabel: languageName(
+                  AppLocalizations.of(context),
+                  _language.state.language,
+                ),
+                onChangeLanguage: () => unawaited(_pickLanguage(context)),
+                appVersion: patch.status.appVersion == null
+                    ? null
+                    : appVersionText(
+                        AppLocalizations.of(context),
+                        version: patch.status.appVersion,
+                        buildNumber: patch.status.buildNumber,
+                        patch: patch.status.currentPatch,
+                      ),
+              ),
             );
           },
         ),
@@ -329,6 +440,8 @@ class _ShellAppState extends State<ShellApp> {
     unawaited(_shift.close());
     unawaited(_availability.close());
     unawaited(_gate.close());
+    unawaited(_patch.close());
+    unawaited(_language.close());
     unawaited(_tasks.close());
     unawaited(_session.close());
     super.dispose();
@@ -343,7 +456,6 @@ class _ShellAppState extends State<ShellApp> {
         RepositoryProvider.value(value: _g<AppClock>()),
         RepositoryProvider.value(value: _g<ConnectivityService>()),
         RepositoryProvider.value(value: _g<FeatureFlags>()),
-        RepositoryProvider.value(value: _g<PushService>()),
         RepositoryProvider.value(value: _g<RealtimeService>()),
         RepositoryProvider.value(value: _g<ReadinessService>()),
         RepositoryProvider.value(value: _g<ReadinessActions>()),
@@ -358,24 +470,30 @@ class _ShellAppState extends State<ShellApp> {
           BlocProvider.value(value: _availability),
           BlocProvider.value(value: _shift),
           BlocProvider.value(value: _gate),
+          BlocProvider.value(value: _patch),
+          BlocProvider.value(value: _language),
         ],
-        child: MaterialApp.router(
-          debugShowCheckedModeBanner: false,
-          onGenerateTitle: (c) => AppLocalizations.of(c).appName,
-          theme: AppTheme.light(formFactor: ff ?? FormFactor.phone),
-          locale: const Locale('id'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          routerConfig: _router,
-          builder: (context, child) {
-            final content = _Frame(
-              navigatorKey: _navigatorKey,
-              child: TaskOverlay(child: child ?? const SizedBox.shrink()),
-            );
-            return ff == null
-                ? DeviceProfile.adaptive(child: content)
-                : DeviceProfile(formFactor: ff, child: content);
-          },
+        // The whole UI follows the chosen language (D-30).
+        child: BlocBuilder<LanguageCubit, LanguageState>(
+          buildWhen: (a, b) => a.language != b.language,
+          builder: (context, lang) => MaterialApp.router(
+            debugShowCheckedModeBanner: false,
+            onGenerateTitle: (c) => AppLocalizations.of(c).appName,
+            theme: AppTheme.light(formFactor: ff ?? FormFactor.phone),
+            locale: Locale(lang.language.code),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            routerConfig: _router,
+            builder: (context, child) {
+              final content = _Frame(
+                navigatorKey: _navigatorKey,
+                child: TaskOverlay(child: child ?? const SizedBox.shrink()),
+              );
+              return ff == null
+                  ? DeviceProfile.adaptive(child: content)
+                  : DeviceProfile(formFactor: ff, child: content);
+            },
+          ),
         ),
       ),
     );
@@ -396,6 +514,9 @@ class _Frame extends StatelessWidget {
       final gate = context.read<AppGateCubit>();
       final navContext = navigatorKey.currentContext;
       if (navContext == null) return;
+      // Never over a job. Not marked as shown, so the next check offers it.
+      final task = context.read<TaskSessionBloc>().state;
+      if (task.isAssigned || task.isInProgress) return;
       final config = (state as GateOpen).config;
       final inApp =
           context.read<FeatureFlags>().isEnabled(FeatureFlag.inAppApkUpdate) &&

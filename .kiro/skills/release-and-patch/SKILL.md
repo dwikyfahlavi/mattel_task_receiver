@@ -7,7 +7,8 @@ description: Cut a release APK, push a Shorebird patch, or decide between them; 
 
 ## Decide
 * **Shorebird patch**: Dart-only changes. `make shorebird-patch APP=<app> ENV=prod DEFINES="..."`.
-  Patches apply on the next restart; the watch restarts itself only after the shift-end logout.
+  Patches apply on the next restart. Once downloaded, every device shows the blocking restart screen
+  (D-29, never during a job), so publish outside peak hours; the watch also restarts after the shift-end logout.
 * **New APK (release)**: any change to native code, plugins, dependencies with native parts, permissions,
   manifest, Gradle, notification channels, or `min_version`. Distribute through Ndevor MDM.
 

@@ -45,7 +45,7 @@ class ShiftWindow {
 /// Shift times per shift code (`S1`, `S2`, `S3`).
 ///
 /// The backend has no shift timer (backend guide, part 2 step 7), so the app
-/// ends sessions itself. The schedule comes from Remote Config / Firestore
+/// ends sessions itself. The schedule comes from the remote settings
 /// (`shift_schedule`) until the backend serves it; [defaults] apply when
 /// neither has a valid value. All times are Asia/Jakarta.
 @immutable

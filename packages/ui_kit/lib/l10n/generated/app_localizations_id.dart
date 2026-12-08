@@ -17,12 +17,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String copyright(int year) {
-    final intl.NumberFormat yearNumberFormat = intl.NumberFormat.decimalPattern(
-      localeName,
-    );
-    final String yearString = yearNumberFormat.format(year);
-
-    return '© $yearString Mattel, Inc. Hak cipta dilindungi.';
+    return '© $year Mattel, Inc. Hak cipta dilindungi.';
   }
 
   @override
@@ -332,7 +327,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get keepAliveTitle => 'Mattel Task aktif';
 
   @override
-  String get keepAliveBody => 'Siap menerima penugasan';
+  String get keepAliveBody => 'Terhubung ke server penugasan';
 
   @override
   String sessionEndsAt(String time) {
@@ -382,9 +377,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get readinessRealtime => 'Koneksi ke server penugasan';
-
-  @override
-  String get readinessPlayServices => 'Google Play Services';
 
   @override
   String get readinessBattery => 'Pengecualian optimasi baterai';
@@ -624,6 +616,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get profileAttendance => 'Riwayat Kehadiran';
 
   @override
+  String profileAppVersion(String version) {
+    return 'Versi aplikasi $version';
+  }
+
+  @override
+  String versionWithPatch(String version, int patch) {
+    return '$version · Patch $patch';
+  }
+
+  @override
   String get myWatchesTitle => 'Watch Saya';
 
   @override
@@ -709,4 +711,53 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get updateInstallPermission =>
       'Izinkan pemasangan aplikasi dari sumber ini untuk melanjutkan.';
+
+  @override
+  String get patchTitle => 'Pembaruan Siap Dipasang';
+
+  @override
+  String get patchBody =>
+      'Pembaruan aplikasi sudah diunduh. Mulai ulang aplikasi untuk melanjutkan.';
+
+  @override
+  String get patchAppVersion => 'Versi aplikasi';
+
+  @override
+  String get patchCurrent => 'Patch saat ini';
+
+  @override
+  String get patchNext => 'Patch baru';
+
+  @override
+  String get patchNone => 'Tanpa patch';
+
+  @override
+  String get patchUnknown => '-';
+
+  @override
+  String get patchRestartButton => 'Mulai Ulang Sekarang';
+
+  @override
+  String get patchReopenApp =>
+      'Tutup aplikasi lalu buka kembali untuk memasang pembaruan.';
+
+  @override
+  String get patchRestartFailed =>
+      'Aplikasi tidak dapat dimulai ulang. Tutup aplikasi lalu buka kembali.';
+
+  @override
+  String get languageTitle => 'Pilih Bahasa';
+
+  @override
+  String get languageSubtitle =>
+      'Bahasa bisa diubah nanti di Profil atau di halaman masuk.';
+
+  @override
+  String get languageSetting => 'Bahasa';
+
+  @override
+  String get languageNameId => 'Bahasa Indonesia';
+
+  @override
+  String get languageNameEn => 'English';
 }

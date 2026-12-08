@@ -1,4 +1,4 @@
-﻿---
+---
 inclusion: fileMatch
 fileMatchPattern: "**/test/**"
 ---
@@ -12,9 +12,9 @@ fileMatchPattern: "**/test/**"
 * Widget tests: wrap with `testApp(child, formFactor: ...)` from `package:ui_kit/testing.dart`, set
   `tester.view.physicalSize` to each `TestScreens.all` size with `devicePixelRatio = 1`, and assert
   `tester.takeException()` is null (catches overflows on the 320x240 watch).
-* Provide `AppClock`, `ConnectivityService`, `FeatureFlags`, `PushService`, `RealtimeService` with `RepositoryProvider` as needed.
+* Provide `AppClock`, `ConnectivityService`, `FeatureFlags`, `RealtimeService` with `RepositoryProvider` as needed.
 * Goldens: alchemist CI goldens only (`test/flutter_test_config.dart`). Never animate forever in a golden
   (no loading spinners). Update with `make goldens` and review the PNG diff.
 * Required coverage from spec section 20: countdown monotonic and stops after close, out-of-order and
-  duplicate events, 401 ends the session, socket+push dedupe, signed text layout, double tap sends one request, shift-end rules,
+  duplicate events, 401 ends the session, duplicate socket events, signed text layout, double tap sends one request, shift-end rules,
   Jakarta formatting, version gate modes, feature flag defaults, readiness blocking.

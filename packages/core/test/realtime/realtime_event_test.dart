@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -115,42 +113,6 @@ void main() {
         isA<UnknownRealtimeEvent>(),
       );
       expect(RealtimeEvent.parse('nope', null), isA<UnknownRealtimeEvent>());
-    });
-  });
-
-  group('PushMessage (FCM, same events, D-21)', () {
-    test('parses the socket event inside the data message', () {
-      final data = PushMessage.encode('work-order:assigned', {
-        'work_order': workOrderJson(task),
-      });
-      // FCM data values are strings: the payload travels as JSON text.
-      expect(data[PushMessage.payloadKey], startsWith('{'));
-      expect(PushMessage.parse(data), isA<WorkOrderAssigned>());
-    });
-
-    test('a snapshot is never accepted over push', () {
-      expect(
-        PushMessage.parse({'event': 'state:snapshot', 'payload': '{}'}),
-        isA<UnknownRealtimeEvent>(),
-      );
-    });
-
-    test('broken JSON is dropped', () {
-      expect(
-        PushMessage.parse({'event': 'work-order:assigned', 'payload': '{'}),
-        isA<UnknownRealtimeEvent>(),
-      );
-      expect(PushMessage.parse({}), isA<UnknownRealtimeEvent>());
-    });
-
-    test('a decoded map payload works too', () {
-      expect(
-        PushMessage.parse({
-          'event': 'session:ended',
-          'payload': jsonDecode('{"reason":"EXPIRED"}'),
-        }),
-        isA<SessionEndedEvent>(),
-      );
     });
   });
 }

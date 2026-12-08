@@ -1,4 +1,4 @@
-﻿import 'package:core/core.dart';
+import 'package:core/core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -17,6 +17,8 @@ class LoginScreen extends StatelessWidget {
     required this.year,
     this.sessionEndMessage,
     this.onVendorLogin,
+    this.languageSwitch,
+    this.appVersion,
     super.key,
   });
 
@@ -31,6 +33,13 @@ class LoginScreen extends StatelessWidget {
   /// `vendor_technician_login` flag is on AND a route exists (doc 14).
   final VoidCallback? onVendorLogin;
 
+  /// Language control at the top (D-30), built by the app.
+  final Widget? languageSwitch;
+
+  /// Running version, already formatted (`1.0.0 (1) · Patch 2`). Shown under
+  /// the copyright notice so support can check it before sign-in.
+  final String? appVersion;
+
   @override
   Widget build(BuildContext context) => BlocProvider(
     create: (_) => LoginCubit(repository),
@@ -41,6 +50,8 @@ class LoginScreen extends StatelessWidget {
         year: year,
         sessionEndMessage: sessionEndMessage,
         onVendorLogin: onVendorLogin,
+        languageSwitch: languageSwitch,
+        appVersion: appVersion,
       ),
     ),
   );
@@ -51,11 +62,15 @@ class _LoginView extends StatefulWidget {
     required this.year,
     this.sessionEndMessage,
     this.onVendorLogin,
+    this.languageSwitch,
+    this.appVersion,
   });
 
   final int year;
   final String? sessionEndMessage;
   final VoidCallback? onVendorLogin;
+  final Widget? languageSwitch;
+  final String? appVersion;
 
   @override
   State<_LoginView> createState() => _LoginViewState();
@@ -100,7 +115,12 @@ class _LoginViewState extends State<_LoginView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const AppLogoHeader(),
+                        Row(
+                          children: [
+                            const Expanded(child: AppLogoHeader()),
+                            ?widget.languageSwitch,
+                          ],
+                        ),
                         const SizedBox(height: 28),
                         Text(l10n.loginTitle, style: theme.headlineSmall),
                         const SizedBox(height: 4),
@@ -198,7 +218,18 @@ class _LoginViewState extends State<_LoginView> {
                             onPressed: widget.onVendorLogin,
                           ),
                         ],
-                        const SizedBox(height: 32),
+
+                        const SizedBox(height: 18),
+                        if (widget.appVersion != null) ...[
+                          Text(
+                            l10n.profileAppVersion(widget.appVersion!),
+                            textAlign: TextAlign.center,
+                            style: theme.bodySmall?.copyWith(
+                              color: c.textMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                        ],
                         CopyrightText(year: widget.year),
                       ],
                     ),

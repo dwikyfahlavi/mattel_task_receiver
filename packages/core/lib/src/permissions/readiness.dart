@@ -1,12 +1,10 @@
-﻿import 'dart:io' show Platform;
+import 'dart:io' show Platform;
 
 import 'package:device_bridge/device_bridge.dart';
 import 'package:flutter/foundation.dart';
-import 'package:google_api_availability/google_api_availability.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../config/app_config.dart';
-import '../config/task_delivery.dart';
 import '../connectivity/connectivity_service.dart';
 import '../logging/app_logger.dart';
 import '../tasks/task_notifications.dart';
@@ -20,11 +18,8 @@ enum ReadinessItem {
   alertChannel,
   fullScreenIntent,
 
-  /// The work-order socket is connected (socket delivery).
+  /// The work-order socket is connected.
   realtime,
-
-  /// Google Play Services, needed by FCM (push delivery).
-  playServices,
   batteryOptimization,
 }
 
@@ -85,24 +80,18 @@ abstract class ReadinessProbe {
   Future<bool> alertChannelEnabled();
   Future<bool> canUseFullScreenIntent();
   bool isRealtimeConnected();
-  Future<bool> playServicesAvailable();
   Future<bool> batteryOptimizationExempt();
 }
 
 /// Runs the checklist. Never requests permissions itself: the UI explains
 /// first and then calls the matching action (doc 12: "request in context").
 class ReadinessService {
-  ReadinessService(this._probe, this._kind, {TaskDelivery Function()? delivery})
-    : _delivery = delivery ?? (() => TaskDelivery.defaultValue);
+  ReadinessService(this._probe, this._kind);
 
   final ReadinessProbe _probe;
   final AppKind _kind;
 
-  /// Current delivery mode (remote setting): decides which channel blocks.
-  final TaskDelivery Function() _delivery;
-
   Future<ReadinessReport> check() async {
-    final delivery = _delivery();
     final notification = await _safe(
       _probe.notificationPermission,
       PermissionStatus.denied,
@@ -142,20 +131,11 @@ class ReadinessService {
         severity: ReadinessSeverity.warn,
         action: ReadinessAction.openFullScreenIntentSettings,
       ),
-      if (delivery.usesSocket)
-        ReadinessResult(
-          item: ReadinessItem.realtime,
-          // Only meaningful online; offline is already the network item.
-          passed: !_probe.isOnline() || _probe.isRealtimeConnected(),
-          severity: ReadinessSeverity.block,
-        ),
       ReadinessResult(
-        item: ReadinessItem.playServices,
-        passed: await _safe(_probe.playServicesAvailable, false),
-        // Blocks only when push is the only channel.
-        severity: delivery == TaskDelivery.fcm
-            ? ReadinessSeverity.block
-            : ReadinessSeverity.warn,
+        item: ReadinessItem.realtime,
+        // Only meaningful online; offline is already the network item.
+        passed: !_probe.isOnline() || _probe.isRealtimeConnected(),
+        severity: ReadinessSeverity.block,
       ),
       ReadinessResult(
         item: ReadinessItem.batteryOptimization,
@@ -214,14 +194,6 @@ class PlatformReadinessProbe implements ReadinessProbe {
 
   @override
   Future<bool> canUseFullScreenIntent() => _bridge.canUseFullScreenIntent();
-
-  @override
-  Future<bool> playServicesAvailable() async {
-    if (!_android) return true;
-    final status = await GoogleApiAvailability.instance
-        .checkGooglePlayServicesAvailability();
-    return status == GooglePlayServicesAvailability.success;
-  }
 
   @override
   Future<bool> batteryOptimizationExempt() async {

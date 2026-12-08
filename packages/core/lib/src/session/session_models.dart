@@ -86,7 +86,7 @@ abstract class UserProfile with _$UserProfile {
 }
 
 /// Shift-end policy (doc 4.3). The backend has no shift timer, so the app
-/// computes the cutoff from the shift schedule (Remote Config / Firestore,
+/// computes the cutoff from the shift schedule (remote settings,
 /// Asia/Jakarta) and the token expiry, whichever comes first.
 @freezed
 abstract class SessionPolicy with _$SessionPolicy {

@@ -53,9 +53,28 @@ abstract class AppClock {
       DateFormat('d MMM y', JakartaTime.locale).format(toJakarta(instant));
 }
 
+/// Key (in KeyValueStore) of the last known server clock offset in ms, so a
+/// cold start has a good clock before the first API response.
+const clockOffsetKey = 'clock.offset_ms';
+
 /// Asia/Jakarta location, loaded lazily on first use (doc 18: keep startup light).
+///
+/// The time zone is always Jakarta (doc 11); only the language of day and
+/// month names follows the chosen app language (D-30).
 abstract final class JakartaTime {
-  static const locale = 'id_ID';
+  /// Every `intl` locale the app formats dates in. Loaded at startup.
+  static const locales = ['id_ID', 'en_US'];
+
+  static String _locale = 'id_ID';
+
+  /// `id_ID` (`Sen, 27 Okt 2026`) or `en_US` (`Mon, 27 Oct 2026`).
+  static String get locale => _locale;
+
+  /// Called when the app language changes.
+  static void useLocale(String intlLocale) {
+    if (locales.contains(intlLocale)) _locale = intlLocale;
+  }
+
   static tz.Location? _location;
 
   static tz.Location get location {
@@ -78,8 +97,7 @@ class SystemAppClock extends AppClock {
   bool _hasServerTime = false;
   final _offsetChanges = StreamController<Duration>.broadcast(sync: true);
 
-  /// Emits when the offset changes, so it can be persisted for the FCM
-  /// background isolate.
+  /// Emits when the offset changes, so it can be persisted ([clockOffsetKey]).
   Stream<Duration> get offsetChanges => _offsetChanges.stream;
 
   /// Restores a persisted offset at startup (until the first response).

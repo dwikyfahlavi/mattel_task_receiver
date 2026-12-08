@@ -68,7 +68,10 @@ class AppButton extends StatelessWidget {
           child: Text(
             label,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.labelLarge,
+            // Set on the text itself so nothing in the theme can override
+            // it: white on every filled button, dark on the neutral ones.
+            style: Theme.of(context).textTheme.labelLarge
+                ?.copyWith(color: enabled ? fg : disabledFg),
           ),
         ),
         if (trailing != null) ...[const SizedBox(width: 8), trailing!],

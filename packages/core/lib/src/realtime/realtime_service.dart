@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io' as io;
+import 'dart:math';
 
 import 'package:meta/meta.dart';
 import 'package:socket_io_client/socket_io_client.dart' as sio;
@@ -24,9 +25,9 @@ enum RealtimeMode {
 
 /// The one socket to `<backend>/technician` (backend guide, part 1 step 2).
 ///
-/// HTTP does the actions, the socket tells what happened. There is no push:
-/// while a technician is signed in the socket must stay connected, and after
-/// every reconnect the app redraws from `state:snapshot`.
+/// HTTP does the actions, the socket tells what happened. There is no push
+/// (DECISIONS D-28): while a technician is signed in the socket stays
+/// connected, and after every reconnect the app redraws from `state:snapshot`.
 abstract class RealtimeService {
   Stream<RealtimeEvent> get events;
 
@@ -77,15 +78,23 @@ class SocketIoRealtimeService implements RealtimeService {
     required Uri url,
     required RealtimeAuth auth,
     List<String> certificatePins = const [],
+    bool Function()? isOnline,
+    Random? random,
     @visibleForTesting this.backoff = defaultBackoff,
   }) : _url = url,
        _auth = auth,
-       _pins = certificatePins;
+       _pins = certificatePins,
+       _isOnline = isOnline ?? _alwaysOnline,
+       _random = random ?? Random();
 
   final Uri _url;
   final RealtimeAuth _auth;
   final List<String> _pins;
+  final bool Function() _isOnline;
+  final Random _random;
   final List<Duration> backoff;
+
+  static bool _alwaysOnline() => true;
 
   static const defaultBackoff = [
     Duration(seconds: 1),
@@ -93,7 +102,12 @@ class SocketIoRealtimeService implements RealtimeService {
     Duration(seconds: 5),
     Duration(seconds: 10),
     Duration(seconds: 30),
+    Duration(seconds: 60),
   ];
+
+  /// Spread of each wait (+-): many devices that lost the same Wi-Fi must not
+  /// reconnect in the same second.
+  static const jitter = 0.2;
 
   static const ackTimeout = Duration(seconds: 5);
 
@@ -151,6 +165,12 @@ class SocketIoRealtimeService implements RealtimeService {
     if (mode == null) return;
     final generation = ++_generation;
     _closeSocket();
+    // No radio wakeups while offline (battery): the connectivity listener of
+    // the app calls [reconnectNow] as soon as the network is back.
+    if (!_isOnline()) {
+      _setConnected(false);
+      return;
+    }
     Map<String, dynamic> auth;
     try {
       auth = await _auth.build(mode);
@@ -235,11 +255,18 @@ class SocketIoRealtimeService implements RealtimeService {
   void _scheduleRetry(int generation, {bool slow = false}) {
     if (_mode == null || generation != _generation) return;
     _retry?.cancel();
+    // Offline: wait for [reconnectNow] instead of polling.
+    if (!_isOnline()) {
+      _retry = null;
+      return;
+    }
     final index = slow
         ? backoff.length - 1
         : (_attempt < backoff.length ? _attempt : backoff.length - 1);
     _attempt++;
-    _retry = Timer(backoff[index], () {
+    final base = backoff[index];
+    final factor = 1 + (_random.nextDouble() * 2 - 1) * jitter;
+    _retry = Timer(base * factor, () {
       _retry = null;
       if (generation == _generation) unawaited(_open());
     });

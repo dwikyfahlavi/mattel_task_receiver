@@ -18,6 +18,9 @@ class ProfileScreen extends StatelessWidget {
     required this.showWatches,
     this.onOpenAttendance,
     this.onLogout,
+    this.languageLabel,
+    this.onChangeLanguage,
+    this.appVersion,
     super.key,
   });
 
@@ -31,6 +34,15 @@ class ProfileScreen extends StatelessWidget {
   final bool showWatches;
   final VoidCallback? onOpenAttendance;
   final VoidCallback? onLogout;
+
+  /// Current language name and the action to change it (D-30). Both null
+  /// on the watch, which follows the phone.
+  final String? languageLabel;
+  final VoidCallback? onChangeLanguage;
+
+  /// Running version, already formatted (`1.4.2 (57) · Patch 3`). Shown at
+  /// the bottom so support can tell which patch a device runs.
+  final String? appVersion;
 
   @override
   Widget build(BuildContext context) => BlocProvider(
@@ -62,6 +74,9 @@ class ProfileScreen extends StatelessWidget {
         onBack: onBack,
         onOpenAttendance: onOpenAttendance,
         onLogout: onLogout,
+        languageLabel: languageLabel,
+        onChangeLanguage: onChangeLanguage,
+        appVersion: appVersion,
       ),
     ),
   );
@@ -73,12 +88,18 @@ class _ProfileView extends StatelessWidget {
     required this.onBack,
     this.onOpenAttendance,
     this.onLogout,
+    this.languageLabel,
+    this.onChangeLanguage,
+    this.appVersion,
   });
 
   final UserProfile user;
   final VoidCallback onBack;
   final VoidCallback? onOpenAttendance;
   final VoidCallback? onLogout;
+  final String? languageLabel;
+  final VoidCallback? onChangeLanguage;
+  final String? appVersion;
 
   @override
   Widget build(BuildContext context) {
@@ -165,6 +186,15 @@ class _ProfileView extends StatelessWidget {
                       onTap: onOpenAttendance!,
                     ),
                   ],
+                  if (onChangeLanguage != null) ...[
+                    const SizedBox(height: 12),
+                    _NavTile(
+                      icon: LucideIcons.languages,
+                      label: l10n.languageSetting,
+                      value: languageLabel,
+                      onTap: onChangeLanguage!,
+                    ),
+                  ],
                   if (cubit.showWatches) ...[
                     const SizedBox(height: 20),
                     Text(l10n.myWatchesTitle, style: theme.titleMedium),
@@ -178,6 +208,14 @@ class _ProfileView extends StatelessWidget {
                       icon: LucideIcons.logOut,
                       variant: AppButtonVariant.outlined,
                       onPressed: onLogout,
+                    ),
+                  ],
+                  if (appVersion != null) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      l10n.profileAppVersion(appVersion!),
+                      textAlign: TextAlign.center,
+                      style: theme.bodySmall?.copyWith(color: c.textMuted),
                     ),
                   ],
                 ],
@@ -240,11 +278,15 @@ class _NavTile extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.value,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+
+  /// Current setting, shown before the chevron.
+  final String? value;
 
   @override
   Widget build(BuildContext context) {
@@ -258,7 +300,19 @@ class _NavTile extends StatelessWidget {
       child: ListTile(
         leading: Icon(icon, color: c.primary),
         title: Text(label),
-        trailing: const Icon(LucideIcons.chevronRight),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (value != null)
+              Text(
+                value!,
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: c.textMuted),
+              ),
+            const SizedBox(width: 4),
+            const Icon(LucideIcons.chevronRight),
+          ],
+        ),
         onTap: onTap,
       ),
     );

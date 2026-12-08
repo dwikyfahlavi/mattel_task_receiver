@@ -8,10 +8,10 @@ import 'package:injectable/injectable.dart';
 import 'di.config.dart';
 
 /// Composes the feature micro-packages (doc 6). The app registers
-/// [AppConfig] and [FirebaseStatus] first, then calls this.
+/// [AppConfig] first, then calls this.
 @InjectableInit(
   initializerName: 'init',
-  ignoreUnregisteredTypes: [AppConfig, FirebaseStatus],
+  ignoreUnregisteredTypes: [AppConfig],
   externalPackageModulesBefore: [
     ExternalModule(CorePackageModule),
     ExternalModule(FeatureTaskPackageModule),
@@ -22,10 +22,7 @@ import 'di.config.dart';
 Future<void> configureDependencies(
   GetIt getIt, {
   required AppConfig config,
-  required FirebaseStatus firebase,
 }) async {
-  getIt
-    ..registerSingleton<AppConfig>(config)
-    ..registerSingleton<FirebaseStatus>(firebase);
+  getIt.registerSingleton<AppConfig>(config);
   await getIt.init();
 }

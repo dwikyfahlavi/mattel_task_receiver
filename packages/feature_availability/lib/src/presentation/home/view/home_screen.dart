@@ -323,8 +323,17 @@ class _StatusTexts extends StatelessWidget {
               ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 14),
-            StatusBanner(available: a.available),
+            // While a job is In Progress the banner is hidden: "Siap
+            // menerima penugasan" would suggest a second job is coming.
+            BlocBuilder<TaskSessionBloc, TaskSessionState>(
+              buildWhen: (x, y) => x.isInProgress != y.isInProgress,
+              builder: (context, t) => t.isInProgress
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: StatusBanner(available: a.available),
+                    ),
+            ),
           ],
         );
       },

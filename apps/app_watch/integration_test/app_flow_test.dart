@@ -29,7 +29,6 @@ void main() {
         rawKeys: '',
         isReleaseBuild: false,
       ),
-      firebase: const FirebaseStatus(configured: false),
     );
     await tester.pumpWidget(
       ShellApp(
@@ -39,6 +38,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle(const Duration(seconds: 2));
+
+    // First start: pick the language once, like the phone (D-30).
+    if (find.byType(LanguageSelectScreen).evaluate().isNotEmpty) {
+      await tester.tap(find.text('Bahasa Indonesia'));
+      await tester.pump();
+      await tester.tap(find.text('Lanjut'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+    }
 
     await tester.tap(find.text('Masuk dengan QR Code'));
     await tester.pump(const Duration(seconds: 1));

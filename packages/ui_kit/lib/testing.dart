@@ -29,13 +29,16 @@ abstract final class TestScreens {
 
 /// Wraps [child] with the app theme, Indonesian localization and the
 /// form factor, like the real apps do.
-Widget testApp(Widget child, {FormFactor formFactor = FormFactor.phone}) =>
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(formFactor: formFactor),
-      locale: const Locale('id'),
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      builder: (context, c) => DeviceProfile(formFactor: formFactor, child: c!),
-      home: child,
-    );
+Widget testApp(
+  Widget child, {
+  FormFactor formFactor = FormFactor.phone,
+  Locale locale = const Locale('id'),
+}) => MaterialApp(
+  debugShowCheckedModeBanner: false,
+  theme: AppTheme.light(formFactor: formFactor),
+  locale: locale,
+  supportedLocales: AppLocalizations.supportedLocales,
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  builder: (context, c) => DeviceProfile(formFactor: formFactor, child: c!),
+  home: child,
+);

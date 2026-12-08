@@ -53,14 +53,6 @@ jobs:
         with: { distribution: temurin, java-version: "17" }
       - uses: subosito/flutter-action@v2
         with: { flutter-version: "${{ env.FLUTTER_VERSION }}", channel: stable, cache: true }
-      - name: Firebase config (dev)
-        env:
-          GOOGLE_SERVICES_DEV: ${{ matrix.app == 'watch' && secrets.WATCH_GOOGLE_SERVICES_DEV || secrets.MOBILE_GOOGLE_SERVICES_DEV }}
-        run: |
-          if [ -n "$GOOGLE_SERVICES_DEV" ]; then
-            mkdir -p apps/app_${{ matrix.app }}/android/app/src/dev
-            echo "$GOOGLE_SERVICES_DEV" | base64 -d > apps/app_${{ matrix.app }}/android/app/src/dev/google-services.json
-          fi
       - run: make bootstrap
       - run: make build-debug APP=${{ matrix.app }} ENV=dev
       - uses: actions/upload-artifact@v4
@@ -83,15 +75,12 @@ jobs:
         with: { distribution: temurin, java-version: "17" }
       - uses: subosito/flutter-action@v2
         with: { flutter-version: "${{ env.FLUTTER_VERSION }}", channel: stable, cache: true }
-      - name: Signing and Firebase config
+      - name: Signing
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-          GOOGLE_SERVICES_PROD: ${{ matrix.app == 'watch' && secrets.WATCH_GOOGLE_SERVICES_PROD || secrets.MOBILE_GOOGLE_SERVICES_PROD }}
         run: |
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-          mkdir -p apps/app_${{ matrix.app }}/android/app/src/prod
-          echo "$GOOGLE_SERVICES_PROD" | base64 -d > apps/app_${{ matrix.app }}/android/app/src/prod/google-services.json
       - uses: shorebirdtech/setup-shorebird@v1
         with: { cache: true }
       - run: make bootstrap

@@ -3,7 +3,7 @@
   "description": "Upgrade workspace dependencies to the newest resolvable versions, fix breakages, and verify with the full gate plus Android builds.",
   "inputs": {
     "scope": {
-      "description": "Which packages to upgrade: `all`, or a comma-separated list such as `firebase_messaging,flutter_local_notifications`.",
+      "description": "Which packages to upgrade: `all`, or a comma-separated list such as `flutter_local_notifications,dio`.",
       "default": "all"
     }
   },

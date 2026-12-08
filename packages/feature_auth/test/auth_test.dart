@@ -202,7 +202,6 @@ void main() {
             FeatureFlag.autoLogoutMobile: autoLogoutMobile,
           }),
           taskStore: TaskEventStore(db),
-          keyValues: KeyValueStore(db),
           realtime: realtime,
         );
 
@@ -235,19 +234,6 @@ void main() {
         expect(drop.state, isA<SessionUnauthenticated>());
       },
     );
-
-    test('a session ended by a background push is wiped at start', () async {
-      when(repo.restore)
-          .thenAnswer((_) async => _info(now.add(const Duration(hours: 4))));
-      await KeyValueStore(db).write(sessionEndedKey, 'REPLACED');
-      final cubit = build(AppKind.mobile);
-      await cubit.restore();
-      expect(
-        (cubit.state as SessionUnauthenticated).reason,
-        SessionEndReason.replaced,
-      );
-      verify(() => repo.endSession(callServer: false)).called(1);
-    });
 
     test(
       'session:ended on the socket ends the session without logout',
